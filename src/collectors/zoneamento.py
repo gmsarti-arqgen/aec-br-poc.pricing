@@ -20,6 +20,8 @@ TOLERANCIA_M = 20
 SEM_ZONA = ["Praça/Canteiro", "VETADO", "Z99_INDEFINIDO"]
 NUMERO = re.compile(r"\d+(?:,\d+)?")
 AREA_MENOR = re.compile(r"area_lote < ([\d.]+)")
+# TO vem como fórmula, ex.: "min(0.7, 1 - se_na(taxa_permeabilidade, 0))": vale o teto
+TETO = re.compile(r"(?:min\(\s*)?(\d+(?:[.,]\d+)?)")
 
 
 @dataclass(frozen=True)
@@ -30,6 +32,9 @@ class Zoneamento:
     ca_maximo: float | None
     macroarea: str | None
     operacao_urbana: str | None
+    nome_zona: str | None = None
+    to_maxima: float | None = None
+    gabarito: str | None = None  # "28 m" ou "Sem limite"
 
 
 def conectar() -> Database[Documento]:
@@ -40,18 +45,23 @@ def conectar() -> Database[Documento]:
 
 
 def consultar(
-    db: Database[Documento], lon: float, lat: float, area_terreno_m2: float
+    db: Database[Documento], lon: float, lat: float, area_terreno_m2: float | None
 ) -> Zoneamento:
     ponto = {"type": "Point", "coordinates": [lon, lat]}
     zona, ambigua = _zona(db, ponto)
-    parametros = _parametros(db, zona) if zona else {}
+    nome, parametros = _parametros(db, zona) if zona else (None, {})
+    to = _opcao(parametros.get("to_maxima"), area_terreno_m2)
+    teto = TETO.match(to) if to else None
     return Zoneamento(
         zona=zona,
         zona_ambigua=ambigua,
-        ca_basico=_ca(parametros.get("ca_basico"), area_terreno_m2),
-        ca_maximo=_ca(parametros.get("ca_maximo"), area_terreno_m2),
+        ca_basico=_numero(_opcao(parametros.get("ca_basico"), area_terreno_m2)),
+        ca_maximo=_numero(_opcao(parametros.get("ca_maximo"), area_terreno_m2)),
         macroarea=_atributo(db, "macroareas", ponto, "sg_macroarea"),
         operacao_urbana=_atributo(db, "subsetores", ponto, "nm_operacao_urbana"),
+        nome_zona=nome,
+        to_maxima=float(teto[1].replace(",", ".")) if teto else None,
+        gabarito=_gabarito(_opcao(parametros.get("altura_maxima"), area_terreno_m2)),
     )
 
 
@@ -75,33 +85,45 @@ def _zona(db: Database[Documento], ponto: Documento) -> tuple[str | None, bool]:
     return siglas[0], len(siglas) > 1
 
 
-def _parametros(db: Database[Documento], zona: str) -> dict[str, Documento]:
+def _parametros(
+    db: Database[Documento], zona: str
+) -> tuple[str | None, dict[str, Documento]]:
     doc = db["pu_zones"].find_one(
-        {"city_id": CITY_ID_SP, "code": zona}, {"parameters": 1}
+        {"city_id": CITY_ID_SP, "code": zona}, {"name": 1, "parameters": 1}
     )
     if doc is None:
-        return {}
-    return {p["key"]: p for p in doc["parameters"]}
+        return None, {}
+    return doc.get("name"), {p["key"]: p for p in doc["parameters"]}
 
 
-def _ca(parametro: Documento | None, area_terreno_m2: float) -> float | None:
-    """Valor da primeira opção que o terreno atende; None se não for número."""
+def _opcao(parametro: Documento | None, area_terreno_m2: float | None) -> str | None:
+    """Texto da primeira opção que o terreno atende; None se a condição depender
+    da área e ela não for conhecida, ou se a condição não for reconhecida."""
     if parametro is None:
         return None
     for opcao in parametro.get("options", []):
         condicao = opcao["condition"]
         if condicao in ("", "demais casos"):
-            return _numero(opcao["value"])
+            return str(opcao["value"])
         limite = AREA_MENOR.fullmatch(condicao)
-        if limite is None:
+        if limite is None or area_terreno_m2 is None:
             return None
         if area_terreno_m2 < float(limite[1].replace(".", "")):
-            return _numero(opcao["value"])
+            return str(opcao["value"])
     return None
 
 
-def _numero(valor: str) -> float | None:
-    return float(valor.replace(",", ".")) if NUMERO.fullmatch(valor) else None
+def _numero(valor: str | None) -> float | None:
+    if valor is None or not NUMERO.fullmatch(valor):
+        return None
+    return float(valor.replace(",", "."))
+
+
+def _gabarito(valor: str | None) -> str | None:
+    if valor == "não se aplica":
+        return "Sem limite"
+    altura = _numero(valor)
+    return f"{altura:g} m" if altura is not None else None
 
 
 def _atributo(

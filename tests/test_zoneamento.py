@@ -85,6 +85,14 @@ def test_ca_condicionado_pela_area_do_lote(area: float, esperado: float) -> None
     assert zoneamento.consultar(db, -46.68, -23.58, area).ca_maximo == esperado
 
 
+def test_ca_condicionado_sem_area_vira_nulo() -> None:
+    db = _db(["ZEIS-1"], ZEIS_1)
+
+    r = zoneamento.consultar(db, -46.68, -23.58, None)
+
+    assert (r.ca_basico, r.ca_maximo) == (1.0, None)
+
+
 @pytest.mark.parametrize(
     "opcoes",
     [
@@ -110,3 +118,32 @@ def test_zona_sem_parametros_publicados() -> None:
     r = zoneamento.consultar(db, -46.68, -23.58, 500)
 
     assert (r.zona, r.ca_basico) == ("ZPR", None)
+
+
+@pytest.mark.parametrize(
+    ("area", "altura", "to", "gabarito"),
+    [(400, "28", 0.85, "28 m"), (800, "não se aplica", 0.7, "Sem limite")],
+)
+def test_to_gabarito_e_nome_da_zona(
+    area: float, altura: str, to: float, gabarito: str
+) -> None:
+    formula = "min({}, 1 - se_na(taxa_permeabilidade, 0))"
+    parametros = [
+        {
+            "key": "to_maxima",
+            "options": [
+                {"value": formula.format("0.85"), "condition": "area_lote < 500"},
+                {"value": formula.format("0.7"), "condition": "demais casos"},
+            ],
+        },
+        {"key": "altura_maxima", "options": [{"value": altura, "condition": ""}]},
+    ]
+    db = _db(["ZM"])
+    db["pu_zones"].find_one.return_value = {
+        "name": "Zona Mista",
+        "parameters": parametros,
+    }
+
+    r = zoneamento.consultar(db, -46.68, -23.58, area)
+
+    assert (r.nome_zona, r.to_maxima, r.gabarito) == ("Zona Mista", to, gabarito)
