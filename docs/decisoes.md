@@ -11,6 +11,7 @@ Log curto, mais recente no fim. Formato: **data · decisão** — porquê. Decis
 - **27/11/2026 · Ponto do terreno pelo lote fiscal do GeoSampa, sem Nominatim** — ver [ADR 001](adr/001-ponto-pelo-lote-fiscal.md).
 - **27/11/2026 · Baseline pelo `Valor Venal de Referência`** — valor venal / área do terreno (m² de referência da Prefeitura), além da mediana por setor; também feature candidata do modelo.
 - **27/11/2026 · Organização dos dados** — `data/raw|processed|cache`, download nos coletores via `make data`, catálogo em [fontes.md](fontes.md).
+- **27/11/2026 · Viabilidade para incorporadora pelo método involutivo** — VGV por tier de produto e de método, a partir do ITBI de apartamentos novos; o m² de terreno vira referência secundária. Ver [ADR 003](adr/003-viabilidade-involutiva.md) e [PRD v3](../PRD.md).
 
 ## Pendentes
 

@@ -125,6 +125,18 @@ A base de localizações (`data/processed/locations.db`, módulo `scoring/store.
 - Intervalo de confiança: quantis 10% e 90% dos resíduos da CV em escala log, aplicados à previsão.
 - Saída: `models/avm_sp_v1.joblib` e `models/metrics.json`.
 
+## Viabilidade involutiva (`ml/vgv.py`, `ml/involutivo.py`)
+
+Regras e premissas em [PRD, seção 2.1](../PRD.md#21-viabilidade-involutiva) e decisão 17.
+
+- `vgv.py`: vendas de apartamento novo do ITBI (`acc` até 2 anos antes da venda, compra e venda, 100%),
+  com tier de produto e ponto do lote; **N1** = mediana do R$/m² do mesmo tier a até 1,5 km nos últimos
+  24 meses (mínimo de 10 vendas); **N2** = `XGBRegressor` em `log(R$/m²)` com ablação dos POIs, `GroupKFold`
+  por setor fiscal.
+- `involutivo.py`: funções puras sobre área, CA, R$/m² por tier, CUB e premissas → VGV, custo, outorga,
+  valor máximo do terreno e folga.
+- CUB-SP manual em `data/raw/cub_sp.csv` (Sinduscon-SP).
+
 ## Configuração
 
 `src/config.py` com `pydantic-settings`: `GOOGLE_MAPS_API_KEY` (opcional), `MONGODB_URI`,

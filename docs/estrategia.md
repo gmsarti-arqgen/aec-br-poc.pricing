@@ -40,6 +40,15 @@
 - [ ] `ml/train.py`: baselines (setor e valor venal), sem walkability, com OSM, com Google; `GroupKFold` por setor → `metrics.json`
 - [ ] `ml/predict.py`: previsão + intervalo pelos resíduos da CV
 
+### Fase V — Viabilidade involutiva (prioridade desde o PRD v3)
+
+Não depende das Fases 2–3; usa ITBI, lotes e zoneamento.
+
+- [ ] Fase 0 da viabilidade: letra de cada `padrao_cod`, CUB-SP por tier, fórmula e valores da outorga
+- [ ] `ml/involutivo.py` + `tests/test_involutivo.py` (R$/m² informado à mão)
+- [ ] `ml/vgv.py` N1 + `tests/test_vgv.py`; seção "Viabilidade" no `relatorio_endereco.ipynb`
+- [ ] N2 sem POIs → com OSM → com Google; MAPE em `metrics.json`
+
 ### Fase 4 — Notebook
 
 - [ ] `poc_validation.ipynb`: ablação, feature importance, mapa (POIs OSM), conclusão da hipótese

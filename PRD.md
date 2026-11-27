@@ -1,26 +1,69 @@
-# PRD: PoC de valoração automatizada de terrenos (SP)
+# PRD: PoC de viabilidade de terrenos para incorporação (SP)
 
-> **v2 — 27/11/2026.** Revisão crítica do rascunho inicial, com as decisões do desenvolvedor. Itens
-> marcados **(Fase 0)** são verificados nos dados reais antes do resto. Prazo: **1 dia**.
+> **v3 — 27/11/2026, validada pelo desenvolvedor.** O objetivo passa de "valorar o m² do
+> terreno" para "quão interessante é o terreno para compra por uma incorporadora", pelo **método
+> involutivo** ([ADR 003](docs/adr/003-viabilidade-involutiva.md)). Itens marcados **(Fase 0)** são
+> verificados nos dados reais antes do resto. A v2 (modelo de m² de terreno) continua valendo como
+> referência secundária: seções 3 e 5.
 
 ## 1. Problema
 
-O valor do m² de terreno em São Paulo é estimado por comparáveis e avaliação manual. Queremos saber se a
-**qualidade da vizinhança a pé** (Índice 15 Minutos) melhora essa estimativa além do que localização e
-zoneamento já explicam. Usuário: o próprio desenvolvedor, como insumo de viabilidade de terreno, ao lado do
-projeto de zoneamento (`aec-br-poc-zona-sorocaba`).
+Uma incorporadora decide comprar um terreno pelo quanto ele **suporta pagar**: o que o prédio vende (VGV)
+menos obra, outorga, despesas e margem. Hoje isso é feito à mão, terreno a terreno, com premissas de VGV
+pouco embasadas. Queremos, para um terreno e um preço pedido, estimar o valor máximo pagável **por tier de
+produto** e a folga em relação ao preço. Usuário: o próprio desenvolvedor, ao lado do projeto de zoneamento
+(`aec-br-poc-zona-sorocaba`).
 
 ## 2. Hipótese e critério de aprovação
 
-**Hipótese:** o score 15-Min reduz o erro de um modelo de m² de terreno que já tem localização, área,
-zoneamento e data.
+**Entrega principal (sem hipótese):** tabela de viabilidade por tier (seção 2.1), com o R$/m² de venda
+estimado pelo **N1** (mediana de vendas vizinhas de apartamento novo do mesmo tier).
 
-**Aprovada se** o MAPE em validação cruzada **espacial** (`GroupKFold` por setor fiscal do SQL) cair com as
-features de walkability, frente ao mesmo modelo sem elas (ablação). Também se reportam dois baselines
-ingênuos (mediana do m² por setor fiscal e m² de referência da Prefeitura: `Valor Venal de Referência` /
-área do terreno) e o R²/RMSE, só como referência.
+**Hipótese:** os pontos de interesse (score 15-Min, OSM e Google) reduzem o erro da estimativa do R$/m² de
+**apartamento novo**, além de localização, tier, zoneamento e data.
+
+**Aprovada se** o MAPE em validação cruzada **espacial** (`GroupKFold` por setor fiscal do SQL) do **N2**
+(XGBoost) com POIs for menor que o N2 sem POIs e que o N1 (ablação).
+
+### 2.1 Viabilidade involutiva
+
+Dados de venda: ITBI de **apartamento novo** (`acc` até 2 anos antes da venda), compra e venda, 100%
+transmitido. Verificado em 27/11/2026: 132 mil vendas desde 2019, 23,6 mil desde 2024 em 1.548 quadras.
+
+| Tier | Regra no ITBI | CUB-SP |
+| --- | --- | --- |
+| Econômico | `tipo_fin` Minha Casa Minha Vida | **(Fase 0)** |
+| Médio | `padrao_cod` 21–22, fora do MCMV | **(Fase 0)** |
+| Médio-alto | `padrao_cod` 23 | **(Fase 0)** |
+| Alto | `padrao_cod` 24–25 | **(Fase 0)** |
+
+Letra de cada `padrao_cod` na `Tabela de PADRÕES` do ITBI: **(Fase 0)**. Tier com menos de N vendas no raio
+sai como "mercado não comprovado" (N e raio na decisão 17).
+
+Por tier:
+
+- `área_computável = área_terreno × CA_máx` (zoneamento, seção 4)
+- `VGV = área_computável × EFICIÊNCIA × R$/m²_ITBI × FATOR_PRIVATIVA`
+- `custo_obra = área_computável × FATOR_ÁREA_TOTAL × CUB_tier × (1 + INDIRETOS)`
+- `outorga` = contrapartida da Lei 16.050/2014 sobre `(CA_máx − CA_básico) × área_terreno` (fórmula e
+  valores: **(Fase 0)**)
+- `valor_máx_terreno = VGV − custo_obra − outorga − VGV × (COMERCIALIZAÇÃO + IMPOSTOS + MARGEM)`
+- `folga = valor_máx_terreno − preço_pedido`; melhor tier = maior folga
+
+As premissas ficam num único dicionário editável. O `FATOR_PRIVATIVA` existe porque a área construída do
+IPTU de um apartamento inclui áreas comuns (o R$/m² do ITBI sai abaixo do R$/m² privativo): calibrar com
+lançamentos conhecidos.
 
 ## 3. Entregáveis (em ordem de prioridade)
+
+1. **Viabilidade** `src/ml/involutivo.py` (fórmula e premissas) + `src/ml/vgv.py` (tiers e N1) e seção
+   "Viabilidade" no `notebooks/relatorio_endereco.ipynb`: tabela por tier com R$/m², VGV, valor máximo,
+   folga e confiança.
+2. **Modelo de VGV (N2)** `XGBRegressor` sobre `log(R$/m²)` de apartamento novo, com ablação dos POIs.
+3. **Dataset** de terrenos (abaixo), agora referência secundária: prêmio ou desconto do preço pedido
+   sobre o m² estimado de terreno.
+
+Entregáveis da v2 (modelo de m² de terreno), mantidos como referência secundária:
 
 1. **Dataset** `data/processed/training_dataset.parquet`: terrenos ITBI limpos + ponto (lote fiscal) + zoneamento + scores.
 2. **Score 15-Min** em duas fontes de POI, comparadas na ablação:
@@ -114,6 +157,11 @@ zona acerta 8 (os 2 erros são pontos geocodificados na rua/divisa, caso que o p
 | 10 | Baseline pelo valor venal | `Valor Venal de Referência` / área do terreno, além da mediana por setor; também feature candidata do modelo |
 | 11 | Organização dos dados | `data/raw|processed|cache`, download nos coletores via `make data`, catálogo em [docs/fontes.md](docs/fontes.md) |
 | 12 | ~~**Place types**~~ **Fechada (27/11/2026):** `grocery_or_supermarket` não existe na Table A → `grocery_store`; `cultural_center` e `transit_station` são válidos. Ver seção 8 | — | — |
+| 13 | Objetivo | viabilidade para incorporadora pelo método involutivo ([ADR 003](docs/adr/003-viabilidade-involutiva.md)); o modelo de m² de terreno vira referência secundária |
+| 14 | Tiers | de produto (econômico, médio, médio-alto, alto) e de método (N1 mediana de vizinhos, N2 XGBoost com POIs) |
+| 15 | Premissas | CUB-SP (Sinduscon) por tier + valores padrão editáveis de eficiência, indiretos, despesas e margem |
+| 16 | Área vendável | terreno × CA máximo × fator de eficiência |
+| 17 | Valores padrão das premissas e do N1 | eficiência 0,85; área total/computável 1,70; indiretos 15% da obra; comercialização 6%, impostos 4% e margem 15% do VGV; `FATOR_PRIVATIVA` 1,00 até calibrar. N1: raio 1,5 km, 24 meses, mínimo de 10 vendas |
 
 ## 8. Riscos
 
@@ -125,3 +173,6 @@ zona acerta 8 (os 2 erros são pontos geocodificados na rua/divisa, caso que o p
 | `lat/lon` absorvem o efeito da vizinhança | É exatamente o que a ablação mede |
 | Termos da Google (armazenamento, mapa não-Google) | Braço Google só na análise; mapa do notebook com POIs OSM |
 | Valor declarado abaixo do mercado | Limitação registrada |
+| Área do IPTU ≠ área privativa (VGV distorcido) | `FATOR_PRIVATIVA` calibrado com lançamentos conhecidos |
+| Premissas de custo e margem erradas mudam a folga inteira | Premissas visíveis na tabela; sanidade: terreno entre ~10% e 20% do VGV |
+| Pouca venda de um tier perto do terreno | Tier marcado "mercado não comprovado" |
