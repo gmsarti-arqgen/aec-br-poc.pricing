@@ -47,7 +47,7 @@ Guia para agentes de IA neste projeto (`aec-br-poc.pricing`): PoC de **valoraç�
 
 ## Arquitetura em Uma Linha
 
-Aplicação Python (`uv`, sem build de pacote) com imports `src.*`: ITBI → lote GeoSampa (ponto) → zoneamento (API do `aec-br-poc-zona-sorocaba`, por `ponto`) → Score 15-Minutos (OSM e Google Places, cache SQLite) → XGBoost → API FastAPI.
+Aplicação Python (`uv`, sem build de pacote) com imports `src.*`: ITBI → lote GeoSampa (ponto) → zoneamento (MongoDB `zoning` do `poc-h3-zones-from-maps`, por ponto) → Score 15-Minutos (OSM e Google Places, cache SQLite) → XGBoost → API FastAPI.
 
 ## Guardrails Críticos
 

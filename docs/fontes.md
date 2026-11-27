@@ -47,7 +47,7 @@ dígito), vem como float no xlsx.
 
 **Armadilhas**
 
-- A API de zoneamento recebe `ponto` em `[lon, lat]` WGS84; a camada vem em EPSG:31983. Conversão
+- A consulta de zoneamento (MongoDB, GeoJSON) usa `[lon, lat]` WGS84; a camada vem em EPSG:31983. Conversão
   (ex.: `srsName=EPSG:4326` no WFS): **(Fase 0)**.
 - Taxa de match SQL do ITBI × lote: **(Fase 0)**.
 
