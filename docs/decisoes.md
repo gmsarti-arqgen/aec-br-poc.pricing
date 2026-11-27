@@ -4,16 +4,12 @@ Log curto, mais recente no fim. Formato: **data · decisão** — porquê. Decis
 
 - **27/11/2026 · Escopo e stack iniciais da PoC** — vindos da especificação inicial: Python, FastAPI, XGBoost, cache SQLite da Google Maps, ITBI + GeoSampa. Ver [PRD.md](../PRD.md) e [arquitetura.md](arquitetura.md). Pontos em aberto na seção 6 do PRD.
 - **27/11/2026 · Tooling padrão do time** — `uv`, Ruff, Mypy strict, Pytest e `make check`, no padrão do projeto `xoxomidia`.
+- **27/11/2026 · PRD v2 após revisão crítica** — critério de aprovação por ablação em CV espacial; execução sequencial com Fase 0 (spike de dados); POIs de OSM e Google Places (New) comparados; sem Routes API (linha reta × 1,3); sem correção monetária (data como feature); intervalo pelos resíduos da CV. Ver [PRD.md](../PRD.md#7-decisões).
+- **27/11/2026 · Zoneamento via `aec-br-poc-zona-sorocaba`** — a API dele já cobre SP (Lei 18.081/2024) com zona, incidências e CA; evita reimplementar zoneamento aqui.
+- **27/11/2026 · Ponto do terreno pelo lote fiscal do GeoSampa, sem Nominatim** — ver [ADR 001](adr/001-ponto-pelo-lote-fiscal.md).
+- **27/11/2026 · Baseline pelo `Valor Venal de Referência`** — valor venal / área do terreno (m² de referência da Prefeitura), além da mediana por setor; também feature candidata do modelo.
+- **27/11/2026 · Organização dos dados** — `data/raw|processed|cache`, download nos coletores via `make data`, catálogo em [fontes.md](fontes.md).
 
-## Pendentes (bloqueiam o fechamento do PRD)
+## Pendentes
 
-Detalhes e sugestões na seção 6 do [PRD.md](../PRD.md#6-decisões-em-aberto-preciso-da-sua-resposta).
-
-- [ ] Recorte de distritos e limite de terrenos a enriquecer
-- [ ] Índice de correção monetária (IPCA ou FipeZAP)
-- [ ] Meta de erro aceitável (MAPE / R²)
-- [ ] Método do intervalo de confiança (quantis ou resíduos da CV)
-- [ ] Validar place types na Places API atual (`grocery_or_supermarket`, `cultural_center`, `transit_station`)
-- [ ] Teto de custo da Google Maps
-- [ ] Versão do Python e estrutura `src/` (confirmar o setup atual)
-- [ ] Tratamento do viés do valor declarado no ITBI
+- [ ] Chave da Google Maps com Places API (New) e teto de gasto (sem chave, o braço Google fica fora)

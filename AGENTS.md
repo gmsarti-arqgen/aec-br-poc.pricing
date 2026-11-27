@@ -42,11 +42,12 @@ Guia para agentes de IA neste projeto (`aec-br-poc.pricing`): PoC de **valoraç�
 - [`PRD.md`](PRD.md) — problema, metas, escopo e decisões em aberto (**rascunho: validar com o desenvolvedor**)
 - [`docs/arquitetura.md`](docs/arquitetura.md) — estrutura, contratos Pydantic, fórmula do Score 15-Minutos, regras ITBI e guardrails
 - [`docs/estrategia.md`](docs/estrategia.md) — plano de execução: DAG, tasks e o que pode rodar em paralelo
+- [`docs/fontes.md`](docs/fontes.md) — catálogo das fontes de dados (ITBI, GeoSampa, OSM, Google) e armadilhas
 - [`docs/decisoes.md`](docs/decisoes.md) — log de decisões; decisão de arquitetura também ganha ADR em [`docs/adr/`](docs/adr/) ([modelo](docs/adr/000-modelo.md))
 
 ## Arquitetura em Uma Linha
 
-Aplicação Python (`uv`, sem build de pacote) com imports `src.*`: coletores ITBI/GeoSampa → Score 15-Minutos (Google Maps + cache SQLite) → XGBoost → API FastAPI.
+Aplicação Python (`uv`, sem build de pacote) com imports `src.*`: ITBI → lote GeoSampa (ponto) → zoneamento (API do `aec-br-poc-zona-sorocaba`, por `ponto`) → Score 15-Minutos (OSM e Google Places, cache SQLite) → XGBoost → API FastAPI.
 
 ## Guardrails Críticos
 

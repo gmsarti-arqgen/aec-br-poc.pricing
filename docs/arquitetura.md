@@ -1,59 +1,79 @@
 # Arquitetura da PoC
 
-> Fonte técnica da PoC. Requisitos em [PRD.md](../PRD.md); porquê em [decisoes.md](decisoes.md).
+> Fonte técnica da PoC. Requisitos em [PRD.md](../PRD.md); porquê em [decisoes.md](decisoes.md);
+> fontes de dados em [fontes.md](fontes.md).
 
 ## Fluxo
 
-```
-ITBI SP (.xlsx) ─▶ itbi_sp.py ─▶ itbi_clean.parquet ─▶ geosampa.py (lat, lon, zona, CA)
-                                                              │
-(lat, lon) ─▶ walkability.py ─▶ gmaps_client.py (cache SQLite) ┤
-                                                              ▼
-                                  dataset_builder.py ─▶ training_dataset.parquet
-                                                              ▼
-                              train.py ─▶ models/avm_sp_v1.joblib + metrics.json
-                                                              ▼
-                              predict.py ◀── api/main.py (FastAPI)
+```text
+ITBI SP (.xlsx) ─▶ itbi_sp.py ─▶ itbi_clean.parquet
+                                       │ SQL
+                                       ▼
+        GeoSampa WFS ─▶ lotes.py ─▶ lotes.parquet (centroide do lote)
+                                       │ ponto [lon, lat]
+                                       ▼
+                     zoneamento.py ─▶ API aec-br-poc-zona-sorocaba (POST /v1/consulta)
+                                       │ ponto, zona, CA, incidências
+                                       ▼
+          walkability.py ◀── pois.py (OSM Overpass | Google Places New, cache SQLite)
+                                       ▼
+                        dataset_builder.py ─▶ training_dataset.parquet
+                                       ▼
+                        train.py ─▶ models/avm_sp_v1.joblib + metrics.json
+                                       ▼
+                        predict.py ◀── api/main.py (FastAPI, último)
 ```
 
 ## Estrutura de diretórios
 
 ```text
-/
-├── AGENTS.md  PRD.md  commit-rules.md  README.md  Makefile  pyproject.toml  .env.example
-├── data/{raw,processed,cache}/   # xlsx/shapefiles · parquet · gmaps_cache.db (git ignora o conteúdo)
-├── models/                       # avm_sp_v1.joblib + metrics.json
-├── notebooks/poc_validation.ipynb
-├── src/
-│   ├── config.py  schemas.py
-│   ├── collectors/{itbi_sp.py, geosampa.py}
-│   ├── scoring/{gmaps_client.py, walkability.py}
-│   ├── ml/{dataset_builder.py, train.py, predict.py}
-│   └── api/main.py
-└── tests/{test_walkability.py, test_api.py}
+src/
+├── config.py  schemas.py
+├── collectors/{itbi_sp.py, lotes.py, zoneamento.py}
+├── scoring/{pois.py, walkability.py}
+├── ml/{dataset_builder.py, train.py, predict.py}
+└── api/main.py
+tests/{test_itbi_sp.py, test_lotes.py, test_walkability.py, test_api.py}
+notebooks/poc_validation.ipynb
 ```
 
 ## Contratos (`src/schemas.py`)
 
-Pydantic v2; todos os módulos respeitam estes modelos.
+Pydantic v2. Escritos **depois** da Fase 0, com as colunas e respostas reais.
 
 - `Coordinates(lat ∈ [-24.0, -23.3], lon ∈ [-46.9, -46.3])`
-- `WalkabilityResponse(coordinates, score_total ∈ [0,100], pillars: dict[str, float], nearest_pois: dict[str, list[dict]])`
-- `ValuationRequest(lat, lon, area_terreno_m2 > 10, zona_uso?: str, ca_maximo?: float)`
-- `ValuationResponse(coordinates, walkability_score, estimated_price_per_m2, estimated_total_value, confidence_interval_m2: tuple[float, float], model_version)`
+- `WalkabilityResponse(coordinates, fonte: "osm" | "google", score_total ∈ [0,100], pillars: dict[str, float])`
+- `ValuationRequest(lat, lon, area_terreno_m2 > 10)`: zona e CA vêm da API de zoneamento, não do usuário
+- `ValuationResponse(coordinates, zona, walkability_score, estimated_price_per_m2, estimated_total_value, confidence_interval_m2: tuple[float, float], model_version, avisos: list[str])`; `avisos` sinaliza `ambíguo`/`fora` e ponto fora da área de treino
+
+## Lotes (`collectors/lotes.py`)
+
+Consulta o WFS do GeoSampa (`geoportal:lote_cidadao`) só para as quadras/SQLs presentes no ITBI, calcula o
+centroide do polígono e salva `data/raw/geosampa/lotes.parquet`. Chave de junção: SQL (setor + quadra + lote
++ dígito). SQL sem match fica fora do dataset. Ver [fontes](fontes.md#geosampa--lotes-fiscais-wfs) e
+[ADR 001](adr/001-ponto-pelo-lote-fiscal.md).
+
+## Zoneamento (`collectors/zoneamento.py`)
+
+Cliente HTTP fino (`httpx`, `timeout=30.0`) para `POST /v1/consulta` do projeto de zoneamento, chamado com
+`ponto` `[lon, lat]`, com `X-API-Key` e URL via `config.py`. Extrai `status`, `zona_provavel`, incidências (operação urbana,
+macroárea) e o CA do cenário base. O nome dos campos de CA é confirmado na Fase 0.
 
 ## Índice de Cidade em 15 Minutos ($S_{15}$)
 
-| Pilar | Place types (a validar — PRD, decisão 5) | Peso |
-| :--- | :--- | :---: |
-| Mobilidade | `subway_station`, `train_station`, `bus_station`, `transit_station` | 0.25 |
-| Abastecimento | `supermarket`, `grocery_or_supermarket`, `bakery` | 0.20 |
-| Saúde | `hospital`, `pharmacy`, `doctor` | 0.15 |
-| Educação | `school`, `primary_school`, `university` | 0.15 |
-| Lazer | `park`, `gym`, `cultural_center` | 0.15 |
-| Serviços | `restaurant`, `bank`, `post_office` | 0.10 |
+| Pilar | OSM (tags) | Google Places New (a validar na doc) | Peso |
+| :--- | :--- | :--- | :---: |
+| Mobilidade | `railway=station`, `station=subway`, `highway=bus_stop` | `subway_station`, `train_station`, `bus_stop` | 0.25 |
+| Abastecimento | `shop=supermarket`, `shop=bakery` | `supermarket`, `grocery_store`, `bakery` | 0.20 |
+| Saúde | `amenity=hospital`, `amenity=pharmacy`, `amenity=clinic` | `hospital`, `pharmacy`, `doctor` | 0.15 |
+| Educação | `amenity=school`, `amenity=university` | `school`, `primary_school`, `university` | 0.15 |
+| Lazer | `leisure=park`, `leisure=fitness_centre` | `park`, `gym` | 0.15 |
+| Serviços | `amenity=restaurant`, `amenity=bank`, `amenity=post_office` | `restaurant`, `bank`, `post_office` | 0.10 |
 
-Por pilar: até **k=3** POIs mais próximos num raio de **1500 m** (Nearby Search); tempo $t$ (min) a pé via Routes/Distance Matrix (`WALKING`).
+- **OSM:** uma consulta Overpass pelo bounding box dos terrenos, salva em `data/raw/`; vizinhos por
+  `scipy`/`sklearn` `BallTree` (haversine), sem chamada por terreno.
+- **Google:** Nearby Search (New) por pilar e terreno, `rankPreference=DISTANCE`, raio 1500 m, cache SQLite.
+- Tempo a pé: $t = 1.3 \cdot d_{reta} / 80$ min. Sem Routes API.
 
 Pontuação do POI $P(t)$:
 
@@ -62,29 +82,39 @@ Pontuação do POI $P(t)$:
 - $15 < t \le 25$: `0.3 * (1 - (t - 15) / 10)` (de 0.3 a 0)
 - $t > 25$: `0.0`
 
-**Ruído:** para `hospital`, `bus_station`, `train_station` com $t < 1.5$ min, multiplicar o sub-score por `0.85`.
-
-$S_c = 100 \cdot (0.7 \cdot P(t_1) + 0.3 \cdot P(t_2))$ e $S_{15} = \sum_c w_c S_c$.
+$S_c = 100 \cdot (0.7 \cdot P(t_1) + 0.3 \cdot P(t_2))$ com os 2 POIs mais próximos, e $S_{15} = \sum_c w_c S_c$.
+Os pesos servem só ao score exibido; o modelo recebe os sub-scores.
 
 ## Regras de limpeza ITBI
 
-- **Fonte:** Prefeitura de SP → Secretaria da Fazenda → *Guias de ITBI Pagas* (`.xlsx`).
-- **Colunas:** `N° do Cadastro (SQL)`, `Nome do Logradouro`, `Número`, `Bairro`, `CEP`, `Valor de Transação (declarado pelo contribuinte)`, `Data de Transação`, `Área do Terreno (m2)`, `Área Construída (m2)`, `Uso (Descrição)`, `Proporção Transmitida (%)`.
+- **Fonte:** *Guias de ITBI Pagas*, um `.xlsx` por ano, desde 2019 (detalhes em [fontes](fontes.md#itbi--guias-de-itbi-pagas-verificado)).
+- **Leitura:** uma aba por mês (ignorar `LEGENDA`, `EXPLICAÇÕES`, `Tabela de USOS`, `Tabela de PADRÕES`),
+  colunas **por nome**: o cabeçalho varia entre abas.
+- **Colunas usadas:** `N° do Cadastro (SQL)`, `Natureza de Transação`,
+  `Valor de Transação (declarado pelo contribuinte)`, `Data de Transação`, `Valor Venal de Referência`,
+  `Proporção Transmitida (%)`, `Situação do SQL`, `Área do Terreno (m2)`, `Testada (m)`, `Fração Ideal`,
+  `Área Construída (m2)`, `Descrição do uso (IPTU)`.
 - **Passos:**
-  1. Manter `Proporção Transmitida (%) == 100`.
-  2. Terra nua: `Área Construída == 0` ou `Uso` contém `"TERRENO"`. Fallback se o distrito tiver < 200 registros: incluir `Área Construída / Área Terreno < 0.15`.
-  3. `valor_m2_terreno = Valor de Transação / Área do Terreno`.
-  4. Corrigir monetariamente até a data atual (índice: PRD, decisão 2).
-  5. Remover outliers por distrito via IQR (fora de $Q1 - 1.5\,IQR$ e $Q3 + 1.5\,IQR$).
-
-## Cache da Google Maps
-
-`gmaps_client.py` expõe `nearby_search`, `walking_matrix` e `geocode_address`. SQLite em `data/cache/gmaps_cache.db`, chave = hash da requisição, `timeout=30.0`, `PRAGMA journal_mode=WAL;`.
+  1. `Natureza de Transação` = `1.Compra e venda`; `Proporção Transmitida (%) == 100`; sem fração ideal de
+     condomínio (valores de `Fração Ideal`: **(Fase 0)**).
+  2. Terra nua: `Descrição do uso (IPTU) == "TERRENO"` e `Situação do SQL == "Ativo Territorial"`. Fallback se
+     houver poucos registros: `Área Construída (m2) / Área do Terreno (m2) < 0.15`.
+  3. `valor_m2 = Valor de Transação / Área do Terreno`; `valor_m2_ref = Valor Venal de Referência / Área do Terreno`.
+  4. SQL como inteiro de 11 dígitos (vem como float no xlsx).
+  5. Outliers: IQR sobre `log(valor_m2)`, global.
+  6. Mesmo SQL repetido fica no mesmo grupo da CV.
 
 ## Modelo
 
-`XGBRegressor` com K-Fold CV, alvo `log(valor_m2_terreno)`; features: `walkability_score`, sub-scores dos pilares, `area_terreno_m2`, `lat`, `lon`, `ca_maximo`. Saída: `models/avm_sp_v1.joblib` e `models/metrics.json`.
+- Alvo `log(valor_m2)`. Features: `area_terreno_m2`, `lat`, `lon`, data (ano + mês), zona (categórica), CA,
+  incidências (operação urbana, macroárea), `Testada (m)`, `valor_m2_ref` (candidata) e os sub-scores de walkability.
+- Validação: `GroupKFold` pelo setor fiscal (3 primeiros dígitos do SQL).
+- Baselines: mediana do `valor_m2` por setor fiscal e `valor_m2_ref` (m² de referência da Prefeitura).
+- Comparação em `metrics.json`: baselines, modelo sem walkability, com OSM, com Google.
+- Intervalo de confiança: quantis 10% e 90% dos resíduos da CV em escala log, aplicados à previsão.
+- Saída: `models/avm_sp_v1.joblib` e `models/metrics.json`.
 
 ## Configuração
 
-`src/config.py` com `pydantic-settings`; única fonte de variáveis de ambiente (`GOOGLE_MAPS_API_KEY`).
+`src/config.py` com `pydantic-settings`: `GOOGLE_MAPS_API_KEY` (opcional), `ZONEAMENTO_API_URL`,
+`ZONEAMENTO_API_KEY`. Variáveis listadas sem valor no `.env.example`.
