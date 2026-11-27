@@ -28,3 +28,6 @@ check: lint typecheck test ## Roda todas as verificações de qualidade (ideal p
 clean: ## Remove caches e arquivos temporários
 	rm -rf .venv .pytest_cache .mypy_cache .ruff_cache .coverage dist build
 	find . -type d -name "__pycache__" -exec rm -rf {} +
+.PHONY: nearby
+nearby: ## Busca POIs de carro para um endereço ou lat/lon (ARGS="...")
+	uv run python -m src.cli $(ARGS)

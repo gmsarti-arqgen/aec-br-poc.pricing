@@ -46,11 +46,29 @@ Detalhes técnicos em [docs/arquitetura.md](docs/arquitetura.md); ordem de execu
 | 2 | **Índice de correção monetária**: IPCA ou FipeZAP? | A spec cita os dois; um só evita ambiguidade | IPCA (série pública, fácil de baixar) |
 | 3 | **Meta de erro** aceitável (MAPE / R²) | Sem meta não há "PoC aprovada" | a definir por você |
 | 4 | **Intervalo de confiança**: XGBoost não o entrega nativamente. Regressão por quantis, ou resíduos da CV? | Muda `predict.py` e o treino | quantis (0,1 / 0,9) |
-| 5 | **Place types**: `grocery_or_supermarket` e `cultural_center` não constam na Places API (New); `transit_station` é tipo legado | A tabela de pilares da spec precisa ser validada na documentação atual | ajustar após checar a doc |
+| 5 | ~~**Place types**~~ **Fechada (27/11/2026):** `grocery_or_supermarket` não existe na Table A → `grocery_store`; `cultural_center` e `transit_station` são válidos. Ver seção 8 | — | — |
 | 6 | **Custo/quota da Google Maps** (Nearby + Routes por pilar × terreno) e teto de gasto | 500 terrenos × 6 pilares já gera milhares de chamadas | definir teto e aprovar |
 | 7 | **Versão do Python**: spec diz 3.11+; o setup usa `.python-version` 3.13 | Compatibilidade de GeoPandas/XGBoost | manter 3.13, `requires-python >= 3.11` |
 | 8 | **Estrutura `src/`**: a spec usa `src/config.py` (imports `src.*`), sem pacote instalável | Afeta imports e build | manter como na spec (`uv` com `package = false`) |
 | 9 | **Valor declarado no ITBI** pode estar abaixo do mercado | Viés sistemático no alvo | registrar como limitação; sem correção na PoC |
+
+## 8. Demanda: POIs próximos por endereço ou (lat, lon) (rascunho)
+
+**Escopo:** a partir de endereço (Geocoding) ou coordenada, buscar POIs por pilar num círculo (Places API New, Nearby Search), calcular distância reta e de carro (Routes API) e gravar numa base SQLite (localização + POIs). Acesso por CLI. Não inclui o Score 15-Min.
+
+**Decisões tomadas:**
+
+- Todo deslocamento é **de carro** (`DRIVE`, `TRAFFIC_UNAWARE`). A base guarda `drive_m` e `drive_s`. Isso contradiz a arquitetura atual (a pé): o Score 15-Min precisa ser revisado depois.
+- Busca: círculo com `--diametro` (padrão 10000 m); depois da rota, descarta POIs com tempo acima de `--tempo-max` (padrão 15 min).
+- Rota só para os k=3 POIs mais próximos em linha reta, por pilar.
+- Reconsulta da mesma coordenada e diâmetro faz upsert (sem duplicar).
+- Geocoding: primeiro resultado; sem resultado ou fora de SP, erro explícito.
+- Pilar sem POI no raio: sem linha na base; a CLI informa.
+- Base separada do cache: `data/processed/locations.db`. Cache sem expiração, com ressalva dos termos da Google registrada em `docs/decisoes.md`.
+
+**Critérios de aceite:** `make check` verde; a CLI grava a localização e os POIs; rodar duas vezes a mesma busca não faz nova chamada à API nem duplica linhas.
+
+**A validar com o desenvolvedor:** (a) confirmar o modo de carro e o padrão de 15 min; (b) confirmar que o Score 15-Min a pé fica pendente de revisão.
 
 ## 7. Riscos
 

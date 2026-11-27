@@ -27,7 +27,8 @@ ITBI SP (.xlsx) ─▶ itbi_sp.py ─▶ itbi_clean.parquet ─▶ geosampa.py (
 ├── src/
 │   ├── config.py  schemas.py
 │   ├── collectors/{itbi_sp.py, geosampa.py}
-│   ├── scoring/{gmaps_client.py, walkability.py}
+│   ├── scoring/{gmaps_client.py, walkability.py, store.py}
+│   ├── cli.py
 │   ├── ml/{dataset_builder.py, train.py, predict.py}
 │   └── api/main.py
 └── tests/{test_walkability.py, test_api.py}
@@ -47,13 +48,13 @@ Pydantic v2; todos os módulos respeitam estes modelos.
 | Pilar | Place types (a validar — PRD, decisão 5) | Peso |
 | :--- | :--- | :---: |
 | Mobilidade | `subway_station`, `train_station`, `bus_station`, `transit_station` | 0.25 |
-| Abastecimento | `supermarket`, `grocery_or_supermarket`, `bakery` | 0.20 |
+| Abastecimento | `supermarket`, `grocery_store`, `bakery` | 0.20 |
 | Saúde | `hospital`, `pharmacy`, `doctor` | 0.15 |
 | Educação | `school`, `primary_school`, `university` | 0.15 |
 | Lazer | `park`, `gym`, `cultural_center` | 0.15 |
 | Serviços | `restaurant`, `bank`, `post_office` | 0.10 |
 
-Por pilar: até **k=3** POIs mais próximos num raio de **1500 m** (Nearby Search); tempo $t$ (min) a pé via Routes/Distance Matrix (`WALKING`).
+Por pilar: até **k=3** POIs mais próximos em linha reta num círculo de diâmetro configurável (Nearby Search; padrão 10000 m, raio = diâmetro / 2); tempo $t$ (min) **de carro** via Routes API `computeRouteMatrix` (`DRIVE`, `TRAFFIC_UNAWARE`). Ver [ADR 001](adr/001-deslocamento-de-carro.md): a pontuação abaixo ainda está escrita para a pé e está pendente de revisão.
 
 Pontuação do POI $P(t)$:
 
@@ -79,7 +80,9 @@ $S_c = 100 \cdot (0.7 \cdot P(t_1) + 0.3 \cdot P(t_2))$ e $S_{15} = \sum_c w_c S
 
 ## Cache da Google Maps
 
-`gmaps_client.py` expõe `nearby_search`, `walking_matrix` e `geocode_address`. SQLite em `data/cache/gmaps_cache.db`, chave = hash da requisição, `timeout=30.0`, `PRAGMA journal_mode=WAL;`.
+`GmapsClient` expõe `geocode`, `nearby_search` e `drive_matrix`. Cache SQLite em `data/cache/gmaps_cache.db`, chave = SHA-256 do endpoint e do corpo da requisição (sem a chave da API), sem expiração; respostas com erro não são gravadas. `timeout=30.0`, `PRAGMA journal_mode=WAL;`.
+
+A base de localizações (`data/processed/locations.db`, módulo `scoring/store.py`) tem `locations` (uma linha por coordenada e diâmetro) e `location_pois` (POIs com distância reta e de carro, filha de `locations`).
 
 ## Modelo
 
