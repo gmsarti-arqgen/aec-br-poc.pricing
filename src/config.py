@@ -1,4 +1,5 @@
 """Configuração única do projeto: variáveis do ambiente ou do `.env`."""
+
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -10,7 +11,7 @@ class Settings(BaseSettings):
     google_maps_api_key: str = ""
     gmaps_cache_db: Path = Path("data/cache/gmaps_cache.db")
     locations_db: Path = Path("data/processed/locations.db")
-    google_maps_api_key: str | None = None
+    itbi_terrenos: Path = Path("data/processed/itbi_terrenos.parquet")
     mongodb_uri: str = ""
     mongodb_db: str = "zoning"
 

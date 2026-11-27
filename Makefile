@@ -1,10 +1,13 @@
-.PHONY: help sync api format lint typecheck test check clean
+.PHONY: help sync itbi api format lint typecheck test check clean
 
 help: ## Mostra os comandos disponíveis
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-12s\033[0m %s\n", $$1, $$2}'
 
 sync: ## Instala as dependências e sincroniza o ambiente virtual
 	uv sync
+
+itbi: ## Gera data/processed/itbi_terrenos.parquet (ITBI 2023-2026 + lotes)
+	uv run python -m src.collectors.itbi_sp
 
 api: ## Sobe a API FastAPI com reload
 	uv run uvicorn src.api.main:app --reload

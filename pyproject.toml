@@ -63,7 +63,7 @@ pretty = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["googlemaps.*", "geopandas.*", "shapely.*", "geopy.*", "xgboost.*", "sklearn.*", "joblib.*", "folium.*"]
+module = ["pandas", "pandas.*", "googlemaps.*", "geopandas.*", "shapely.*", "geopy.*", "xgboost.*", "sklearn.*", "joblib.*", "folium.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
