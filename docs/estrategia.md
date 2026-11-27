@@ -11,9 +11,11 @@
 
 ### Fase 0 — Spike de dados (go/no-go)
 
-- [ ] Conferir os cabeçalhos do ITBI 2019–2023 (por nome de coluna) e os valores de `Fração Ideal`
-- [ ] Contar terrenos por ano após os filtros
-- [ ] Testar o WFS `lote_cidadao` para ~20 SQLs do ITBI: taxa de match e conversão para lon/lat WGS84
+- [x] Conferir os cabeçalhos do ITBI 2006–2026 ([fontes](fontes.md#itbi--guias-de-itbi-pagas-verificado)): colunas iguais; JAN/OUT-2024 sem cabeçalho
+- [ ] Conferir os valores de `Fração Ideal`
+- [ ] Contar terrenos por ano após os filtros (32.073 SQLs de terreno distintos no bruto; decidir o tratamento dos SQLs repetidos)
+- [x] Testar o WFS `lote_cidadao`: match de 79,1% e conversão para lon/lat WGS84 via `srsName` (lotes em `data/raw/geosampa/lotes.parquet`)
+- [ ] Entender os 20,9% de SQLs sem lote (desmembrados/unificados?)
 - [ ] Subir a API de zoneamento (`/ready` = 200) e consultar esses pontos com `ponto`: `status`, onde está
   o CA na `viabilidade`
 - [ ] Confirmar os place types do Google na doc atual e se há chave/teto (PRD, decisão 2)
