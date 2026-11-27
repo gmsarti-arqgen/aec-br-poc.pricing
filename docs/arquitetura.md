@@ -12,8 +12,8 @@ ITBI SP (.xlsx) ─▶ itbi_sp.py ─▶ itbi_clean.parquet
         GeoSampa WFS ─▶ lotes.py ─▶ lotes.parquet (centroide do lote)
                                        │ ponto [lon, lat]
                                        ▼
-                     zoneamento.py ─▶ API aec-br-poc-zona-sorocaba (POST /v1/consulta)
-                                       │ ponto, zona, CA, incidências
+                     zoneamento.py ─▶ MongoDB zoning (poc-h3-zones-from-maps)
+                                       │ ponto, zona, ca_basico, ca_maximo, incidências
                                        ▼
           walkability.py ◀── pois.py (OSM Overpass | Google Places New, cache SQLite)
                                        ▼
@@ -43,7 +43,7 @@ Pydantic v2. Escritos **depois** da Fase 0, com as colunas e respostas reais.
 
 - `Coordinates(lat ∈ [-24.0, -23.3], lon ∈ [-46.9, -46.3])`
 - `WalkabilityResponse(coordinates, fonte: "osm" | "google", score_total ∈ [0,100], pillars: dict[str, float])`
-- `ValuationRequest(lat, lon, area_terreno_m2 > 10)`: zona e CA vêm da API de zoneamento, não do usuário
+- `ValuationRequest(lat, lon, area_terreno_m2 > 10)`: zona e CA vêm do MongoDB de zoneamento, não do usuário
 - `ValuationResponse(coordinates, zona, walkability_score, estimated_price_per_m2, estimated_total_value, confidence_interval_m2: tuple[float, float], model_version, avisos: list[str])`; `avisos` sinaliza `ambíguo`/`fora` e ponto fora da área de treino
 
 ## Lotes (`collectors/lotes.py`)
@@ -55,9 +55,14 @@ centroide do polígono e salva `data/raw/geosampa/lotes.parquet`. Chave de junç
 
 ## Zoneamento (`collectors/zoneamento.py`)
 
-Cliente HTTP fino (`httpx`, `timeout=30.0`) para `POST /v1/consulta` do projeto de zoneamento, chamado com
-`ponto` `[lon, lat]`, com `X-API-Key` e URL via `config.py`. Extrai `status`, `zona_provavel`, incidências (operação urbana,
-macroárea) e o CA do cenário base. O nome dos campos de CA é confirmado na Fase 0.
+Leitura direta (`pymongo`, só leitura) do database `zoning` publicado pelo `poc-h3-zones-from-maps`, com
+`[lon, lat]` do lote. Regras completas no [PRD, seção 4](../PRD.md#4-integração-com-o-projeto-de-zoneamento):
+
+- zona: `features` (`layer: "zones"`), polígono que contém o ponto ou o mais próximo a até 20 m, sem
+  `Praça/Canteiro`, `VETADO` e `Z99_INDEFINIDO`; duas zonas a até 20 m → `zona_ambigua`;
+- CA: `pu_zones` (`code` = sigla), `ca_basico` e `ca_maximo`; ZEIS condicionais pela área do terreno,
+  ZEP/ZOE sem número → nulo;
+- incidências: camadas `macroareas` e `subsetores` (operação urbana) no mesmo ponto.
 
 ## Índice de Cidade em 15 Minutos ($S_{15}$)
 
@@ -106,8 +111,8 @@ Os pesos servem só ao score exibido; o modelo recebe os sub-scores.
 
 ## Modelo
 
-- Alvo `log(valor_m2)`. Features: `area_terreno_m2`, `lat`, `lon`, data (ano + mês), zona (categórica), CA,
-  incidências (operação urbana, macroárea), `Testada (m)`, `valor_m2_ref` (candidata) e os sub-scores de walkability.
+- Alvo `log(valor_m2)`. Features: `area_terreno_m2`, `lat`, `lon`, data (ano + mês), zona (categórica),
+  `ca_basico`, `ca_maximo`, `zona_ambigua`, incidências (operação urbana, macroárea), `Testada (m)`, `valor_m2_ref` (candidata) e os sub-scores de walkability.
 - Validação: `GroupKFold` pelo setor fiscal (3 primeiros dígitos do SQL).
 - Baselines: mediana do `valor_m2` por setor fiscal e `valor_m2_ref` (m² de referência da Prefeitura).
 - Comparação em `metrics.json`: baselines, modelo sem walkability, com OSM, com Google.
@@ -116,5 +121,5 @@ Os pesos servem só ao score exibido; o modelo recebe os sub-scores.
 
 ## Configuração
 
-`src/config.py` com `pydantic-settings`: `GOOGLE_MAPS_API_KEY` (opcional), `ZONEAMENTO_API_URL`,
-`ZONEAMENTO_API_KEY`. Variáveis listadas sem valor no `.env.example`.
+`src/config.py` com `pydantic-settings`: `GOOGLE_MAPS_API_KEY` (opcional), `MONGODB_URI`,
+`MONGODB_DB` (padrão `zoning`). Variáveis listadas sem valor no `.env.example`.

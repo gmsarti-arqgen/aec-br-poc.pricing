@@ -16,8 +16,8 @@
 - [ ] Contar terrenos por ano após os filtros (32.073 SQLs de terreno distintos no bruto; decidir o tratamento dos SQLs repetidos)
 - [x] Testar o WFS `lote_cidadao`: match de 79,1% e conversão para lon/lat WGS84 via `srsName` (lotes em `data/raw/geosampa/lotes.parquet`)
 - [ ] Entender os 20,9% de SQLs sem lote (desmembrados/unificados?)
-- [ ] Subir a API de zoneamento (`/ready` = 200) e consultar esses pontos com `ponto`: `status`, onde está
-  o CA na `viabilidade`
+- [ ] Consultar esses pontos no MongoDB `zoning`: zona, `ca_basico`/`ca_maximo` e incidências
+  (campos de CA já verificados; ver PRD, seção 4)
 - [ ] Confirmar os place types do Google na doc atual e se há chave/teto (PRD, decisão 2)
 - **No-go:** menos de ~300 terrenos utilizáveis, ou taxa de match SQL × lote baixa sem plano B.
 
@@ -27,7 +27,7 @@
 - [ ] `make data`: baixa ITBI, lotes e OSM para `data/raw/` (layout em [fontes](fontes.md#organização-dos-dados))
 - [ ] `collectors/itbi_sp.py` + `tests/test_itbi_sp.py` (filtros e cálculo do m²)
 - [ ] `collectors/lotes.py` + `tests/test_lotes.py`: centroide do lote por SQL
-- [ ] `collectors/zoneamento.py`: zona, CA e incidências por ponto
+- [ ] `collectors/zoneamento.py` + `tests/test_zoneamento.py`: zona, CA e incidências por ponto (Mongo mockado)
 
 ### Fase 2 — Score 15-Min
 
@@ -51,5 +51,5 @@
 ## Riscos
 
 - Dados externos (ITBI, GeoSampa, Overpass): validados na Fase 0 antes de qualquer contrato.
-- API de zoneamento fora do ar: a Fase 1 depende dela; resultado salvo no parquet para não repetir.
+- MongoDB de zoneamento indisponível ou credencial trocada: a Fase 1 depende dele; resultado salvo no parquet para não repetir.
 - Custo Google: cache antes de qualquer lote; testes sempre com mock.

@@ -35,16 +35,30 @@ fontes em [docs/fontes.md](docs/fontes.md).
 
 ## 4. Integração com o projeto de zoneamento
 
-O `aec-br-poc-zona-sorocaba` já cobre SP (Lei 18.081/2024, WFS do GeoSampa). Este projeto **não reimplementa
-zoneamento**: chama `POST /v1/consulta` da API dele (local, `X-API-Key`).
+O `poc-h3-zones-from-maps` já cobre SP (Lei 18.081/2024, WFS do GeoSampa) e publica no MongoDB (database
+`zoning`) os polígonos das zonas e os parâmetros de cada zona (do `aec-br-parametros`). Este projeto **não
+reimplementa zoneamento**: lê esse banco direto (`pymongo`, só leitura), sem subir a API nem clonar o motor.
 
 - **Ponto do terreno:** centroide do lote fiscal do GeoSampa (`lote_cidadao`), achado pelo SQL do ITBI
   ([ADR 001](docs/adr/001-ponto-pelo-lote-fiscal.md)). Sem geocodificação de endereço.
-- **Entrada:** `ponto` `[lon, lat]` WGS84 (conversão a partir de EPSG:31983: **(Fase 0)**).
-- **Saída usada:** `zona_provavel`, `status` (`zona`/`ambíguo`/`fora`), `incidencias` (operação
-  urbana, macroárea) e o CA da `viabilidade` (cenário base). Nome exato do campo de CA: **(Fase 0)**.
-- Uma chamada por terreno no lote de treino; resposta salva no parquet (não repete).
-- Dependência operacional: API do zoneamento no ar com o MongoDB (`/ready` = 200).
+- **Entrada:** `[lon, lat]` WGS84 (conversão a partir de EPSG:31983: **(Fase 0)**).
+- **Zona:** `zoning.features` (`city: "SP/sao_paulo"`, `layer: "zones"`, `properties.sigla`):
+  1. polígono que contém o ponto (`$geoIntersects`); senão, o mais próximo a até 20 m (`$nearSphere`);
+  2. ignora `Praça/Canteiro`, `VETADO` e `Z99_INDEFINIDO` (sem zona na lei);
+  3. duas zonas diferentes a até 20 m → a do ponto (ou a mais próxima) e `zona_ambigua = True`.
+- **CA:** `zoning.pu_zones` (cidade São Paulo, `code` = sigla), `parameters[key]` para `ca_basico` e
+  `ca_maximo`; `value` é texto com vírgula decimal (`"0,6"` → `0.6`).
+  - Condicional por área (ZEIS-1 a 5, ex.: `"2 (area_lote < 1.000); 2,5 (demais casos)"`): resolve pelas
+    `options[].condition` com a área do terreno do ITBI.
+  - Sem número (ZEP, ZOE: `"fora do quadro..."`): CA nulo; o terreno fica e entra no relatório de falhas.
+- **Incidências:** mesmo `$geoIntersects` nas camadas `macroareas` e `subsetores` (operação urbana),
+  com os atributos da camada. Cenários OUC/HIS (motor) ficam fora.
+- Uma consulta por terreno no lote de treino; resultado salvo no parquet (não repete).
+- Config: `MONGODB_URI` (credencial só no `.env`) e `MONGODB_DB` (padrão `zoning`). Testes com mock do banco.
+
+**Verificado no banco (27/11/2026):** as 37 zonas-base de SP têm `ca_basico`/`ca_maximo`: 30 com número
+simples, 5 condicionais (ZEIS) e 2 sem número (ZEP, ZOE). Nos 10 pontos de validação do zoneamento, a regra da
+zona acerta 8 (os 2 erros são pontos geocodificados na rua/divisa, caso que o ponto do lote reduz).
 
 ## 5. Regras de dados (resumo)
 
@@ -76,7 +90,7 @@ zoneamento**: chama `POST /v1/consulta` da API dele (local, `X-API-Key`).
 | 5 | Recorte | cidade toda (OSM); Google numa amostra limitada pelo teto. Contagem real: **(Fase 0)** |
 | 6 | Correção monetária | nenhuma; data como feature |
 | 7 | Intervalo de confiança | resíduos da CV (conformal) |
-| 8 | Zoneamento e ponto do terreno | zoneamento via API do projeto de zoneamento, chamada com `ponto`; ponto pelo lote fiscal do GeoSampa ([ADR 001](docs/adr/001-ponto-pelo-lote-fiscal.md)) |
+| 8 | Zoneamento e ponto do terreno | zona, `ca_basico`, `ca_maximo` e incidências lidos direto do MongoDB `zoning` do `poc-h3-zones-from-maps` (seção 4), sem API; ponto pelo lote fiscal do GeoSampa ([ADR 001](docs/adr/001-ponto-pelo-lote-fiscal.md)) |
 | 9 | Python 3.13 / `src.*` sem pacote | fechada (já no `pyproject.toml`) |
 | 10 | Baseline pelo valor venal | `Valor Venal de Referência` / área do terreno, além da mediana por setor; também feature candidata do modelo |
 | 11 | Organização dos dados | `data/raw|processed|cache`, download nos coletores via `make data`, catálogo em [docs/fontes.md](docs/fontes.md) |

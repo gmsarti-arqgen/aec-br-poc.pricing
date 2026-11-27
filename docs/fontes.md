@@ -57,7 +57,7 @@ dígito), vem como float no xlsx.
 
 **Armadilhas**
 
-- A API de zoneamento recebe `ponto` em `[lon, lat]` WGS84; a camada vem em EPSG:31983.
+- A consulta de zoneamento (MongoDB, GeoJSON) usa `[lon, lat]` WGS84; a camada vem em EPSG:31983.
   `srsName=EPSG:4326` no WFS já devolve lon/lat (verificado).
 - A camada tem ~1,69 milhão de lotes: filtrar sempre. Chave de junção = `cd_setor_fiscal` (3) + `cd_quadra_fiscal` (3)
   + `cd_lote` (4) + `cd_digito_sql` (1).
