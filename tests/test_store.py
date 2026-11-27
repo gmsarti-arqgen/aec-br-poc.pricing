@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 from src.schemas import Coordinates, Poi
@@ -21,9 +22,15 @@ def _poi(place_id: str, drive_s: int = 240) -> Poi:
     )
 
 
+_COUNT_SQL = {
+    "locations": "SELECT COUNT(*) FROM locations",
+    "location_pois": "SELECT COUNT(*) FROM location_pois",
+}
+
+
 def _count(db: Path, table: str) -> int:
-    with sqlite3.connect(db) as conn:
-        (total,) = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()
+    with closing(sqlite3.connect(db)) as conn:
+        (total,) = conn.execute(_COUNT_SQL[table]).fetchone()
     return int(total)
 
 
@@ -44,7 +51,9 @@ def test_saves_location_and_child_pois(tmp_path: Path) -> None:
     assert _count(db, "location_pois") == 2
 
 
-def test_same_coordinates_and_diameter_upsert_without_duplicates(tmp_path: Path) -> None:
+def test_same_coordinates_and_diameter_upsert_without_duplicates(
+    tmp_path: Path,
+) -> None:
     db = tmp_path / "locations.db"
     save_location(
         db,
@@ -66,7 +75,7 @@ def test_same_coordinates_and_diameter_upsert_without_duplicates(tmp_path: Path)
 
     assert _count(db, "locations") == 1
     assert _count(db, "location_pois") == 1
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn:
         (query, drive_s) = conn.execute(
             "SELECT l.query, p.drive_s FROM locations l "
             "JOIN location_pois p ON p.location_id = l.id"
@@ -97,7 +106,12 @@ def test_coordinates_are_rounded_to_six_decimals(tmp_path: Path) -> None:
     nearly_equal = Coordinates(lat=COORDS.lat + 1e-9, lon=COORDS.lon)
 
     save_location(
-        db, query="q", formatted_address=None, coords=nearly_equal, diameter_m=1, pois=[]
+        db,
+        query="q",
+        formatted_address=None,
+        coords=nearly_equal,
+        diameter_m=1,
+        pois=[],
     )
 
     assert _count(db, "locations") == 1

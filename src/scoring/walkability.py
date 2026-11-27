@@ -1,7 +1,9 @@
 import math
+from pathlib import Path
 
 from src.schemas import Coordinates, Poi
 from src.scoring.gmaps_client import GmapsClient, NearbyPlace
+from src.scoring.store import save_location
 
 PILLARS: dict[str, tuple[str, ...]] = {
     "mobilidade": ("subway_station", "train_station", "bus_station", "transit_station"),
@@ -40,12 +42,19 @@ def collect_pois(
     seen: set[str] = set()
     for pillar, types in PILLARS.items():
         places = client.nearby_search(origin, diameter_m / 2, types)
-        ranked = sorted(places, key=lambda p: haversine_m(origin, p.location.latitude, p.location.longitude))
+        ranked = sorted(
+            places,
+            key=lambda p: haversine_m(
+                origin, p.location.latitude, p.location.longitude
+            ),
+        )
         for place in ranked[:K_PER_PILLAR]:
             if place.id in seen:
                 continue
             seen.add(place.id)
-            straight = haversine_m(origin, place.location.latitude, place.location.longitude)
+            straight = haversine_m(
+                origin, place.location.latitude, place.location.longitude
+            )
             candidates.append((pillar, place, straight))
     if not candidates:
         return []
@@ -81,3 +90,37 @@ def collect_pois(
             )
         )
     return pois
+
+
+def search_address(
+    client: GmapsClient,
+    address: str,
+    *,
+    locations_db: Path,
+    diameter_m: float,
+    max_minutes: float,
+) -> str:
+    geo = client.geocode(address)
+    pois = collect_pois(client, geo.coordinates, diameter_m, max_minutes)
+    save_location(
+        locations_db,
+        query=address,
+        formatted_address=geo.formatted_address,
+        coords=geo.coordinates,
+        diameter_m=diameter_m,
+        pois=pois,
+    )
+    lines = [f"# Localização: {geo.formatted_address}"]
+    if geo.partial_match:
+        lines.append("Aviso: endereço com correspondência parcial.")
+    lines += [
+        f"- [{poi.pillar}] {poi.name} ({poi.type}): "
+        f"{poi.straight_m:.0f} m reta, {poi.drive_m} m de carro, "
+        f"{poi.drive_s / 60:.1f} min"
+        for poi in pois
+    ]
+    lines.append(f"POIs gravados: {len(pois)}")
+    missing = [pillar for pillar in PILLARS if pillar not in {p.pillar for p in pois}]
+    if missing:
+        lines.append(f" - Sem POI dentro do tempo máximo: {', '.join(missing)}")
+    return "\n".join(lines)

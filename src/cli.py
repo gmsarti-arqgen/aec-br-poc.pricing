@@ -9,7 +9,7 @@ from src.config import Settings
 from src.schemas import Coordinates
 from src.scoring.gmaps_client import TIMEOUT_S, GmapsClient, GoogleMapsError
 from src.scoring.store import save_location
-from src.scoring.walkability import PILLARS, collect_pois
+from src.scoring.walkability import PILLARS, collect_pois, search_address
 
 DEFAULT_DIAMETER_M = 10_000.0
 DEFAULT_MAX_MINUTES = 15.0
@@ -44,21 +44,23 @@ def main(argv: Sequence[str] | None = None) -> int:
             cache_db=settings.gmaps_cache_db,
             http=http,
         )
-        return _search_and_save(args, settings, client)
+        return _run(args, settings, client)
 
 
-def _search_and_save(
-    args: argparse.Namespace, settings: Settings, client: GmapsClient
-) -> int:
-    address: str | None = None
+def _run(args: argparse.Namespace, settings: Settings, client: GmapsClient) -> int:
     try:
         if args.endereco:
-            geo = client.geocode(args.endereco)
-            coords, address = geo.coordinates, geo.formatted_address
-            if geo.partial_match:
-                print("Aviso: endereço com correspondência parcial.", file=sys.stderr)
-        else:
-            coords = Coordinates(lat=args.lat, lon=args.lon)
+            print(
+                search_address(
+                    client,
+                    args.endereco,
+                    locations_db=settings.locations_db,
+                    diameter_m=args.diametro,
+                    max_minutes=args.tempo_max,
+                )
+            )
+            return 0
+        coords = Coordinates(lat=args.lat, lon=args.lon)
         pois = collect_pois(client, coords, args.diametro, args.tempo_max)
     except (GoogleMapsError, httpx.HTTPError, ValidationError) as exc:
         print(f"Erro: {exc}", file=sys.stderr)
@@ -66,13 +68,13 @@ def _search_and_save(
 
     save_location(
         settings.locations_db,
-        query=args.endereco or f"{args.lat},{args.lon}",
-        formatted_address=address,
+        query=f"{args.lat},{args.lon}",
+        formatted_address=None,
         coords=coords,
         diameter_m=args.diametro,
         pois=pois,
     )
-    print(f"Localização: {address or f'{coords.lat}, {coords.lon}'}")
+    print(f"Localização: {coords.lat}, {coords.lon}")
     for poi in pois:
         print(
             f"[{poi.pillar}] {poi.name} ({poi.type}): "

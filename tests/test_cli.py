@@ -1,5 +1,5 @@
 import sqlite3
-from collections.abc import Iterator
+from contextlib import closing
 from pathlib import Path
 
 import httpx
@@ -12,19 +12,19 @@ REAL_CLIENT = httpx.Client
 
 
 @pytest.fixture
-def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("GOOGLE_MAPS_API_KEY", "test-key")
     monkeypatch.setenv("GMAPS_CACHE_DB", str(tmp_path / "cache.db"))
     monkeypatch.setenv("LOCATIONS_DB", str(tmp_path / "locations.db"))
-    yield tmp_path
+    return tmp_path
 
 
 def _use_handler(monkeypatch: pytest.MonkeyPatch, handler: httpx.MockTransport) -> None:
     def factory(timeout: float) -> httpx.Client:
         return REAL_CLIENT(transport=handler, timeout=timeout)
 
-    monkeypatch.setattr(cli.httpx, "Client", factory)
+    monkeypatch.setattr(httpx, "Client", factory)
 
 
 def test_rejects_missing_input() -> None:
@@ -54,7 +54,7 @@ def test_address_flow_saves_location_and_pois(
     assert "[mobilidade] Lugar A" in out
     assert "POIs gravados: 2" in out
     assert "Sem POI dentro do tempo máximo: abastecimento" in out
-    with sqlite3.connect(env / "locations.db") as conn:
+    with closing(sqlite3.connect(env / "locations.db")) as conn:
         (total,) = conn.execute("SELECT COUNT(*) FROM location_pois").fetchone()
     assert total == 2
 
@@ -70,7 +70,7 @@ def test_partial_match_warns_and_continues(
 
     assert cli.main(["Paulista"]) == 0
 
-    assert "correspondência parcial" in capsys.readouterr().err
+    assert "correspondência parcial" in capsys.readouterr().out
 
 
 def test_geocode_error_returns_one(

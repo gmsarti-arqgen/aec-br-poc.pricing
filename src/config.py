@@ -1,4 +1,5 @@
 """Configuração única do projeto: variáveis do ambiente ou do `.env`."""
+
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict

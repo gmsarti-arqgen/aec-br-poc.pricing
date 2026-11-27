@@ -90,7 +90,8 @@ def _open_cache(path: Path) -> sqlite3.Connection:
     conn = sqlite3.connect(path, timeout=30.0)
     conn.execute("PRAGMA journal_mode=WAL;")
     conn.execute(
-        "CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, response TEXT NOT NULL)"
+        "CREATE TABLE IF NOT EXISTS cache "
+        "(key TEXT PRIMARY KEY, response TEXT NOT NULL)"
     )
     return conn
 
@@ -153,7 +154,10 @@ class GmapsClient:
                 }
             },
         }
-        headers = {"X-Goog-Api-Key": self.api_key, "X-Goog-FieldMask": NEARBY_FIELD_MASK}
+        headers = {
+            "X-Goog-Api-Key": self.api_key,
+            "X-Goog-FieldMask": NEARBY_FIELD_MASK,
+        }
 
         def fetch() -> str:
             response = self.http.post(

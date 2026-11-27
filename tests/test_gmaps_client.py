@@ -95,4 +95,3 @@ def test_drive_matrix_parses_duration_in_seconds(tmp_path: Path) -> None:
     assert routes[0].duration_s == 240
     assert routes[0].distance_meters == 1000
     assert routes[0].condition == "ROUTE_EXISTS"
-

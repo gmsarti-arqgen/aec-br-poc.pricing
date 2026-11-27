@@ -78,7 +78,8 @@ def save_location(
             """
             INSERT INTO location_pois (
                 location_id, pillar, place_id, name, type,
-                poi_lat, poi_lon, straight_m, drive_m, drive_s, rating, user_rating_count, price_level
+                poi_lat, poi_lon, straight_m, drive_m, drive_s,
+                rating, user_rating_count, price_level
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             [

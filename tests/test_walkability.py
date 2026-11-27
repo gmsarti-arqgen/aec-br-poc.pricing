@@ -5,7 +5,7 @@ import pytest
 
 from src.schemas import Coordinates
 from src.scoring.gmaps_client import GmapsClient
-from src.scoring.walkability import haversine_m, collect_pois
+from src.scoring.walkability import collect_pois, haversine_m
 from tests.fakes import SP_LAT, SP_LON, make_handler
 
 ORIGIN = Coordinates(lat=SP_LAT, lon=SP_LON)
