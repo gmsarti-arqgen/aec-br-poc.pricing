@@ -34,7 +34,8 @@ src/
 ├── cli.py
 ├── ml/{dataset_builder.py, train.py, predict.py}
 └── api/main.py
-tests/{test_itbi_sp.py, test_lotes.py, test_walkability.py, test_api.py}
+front/{index.html, styles.css, app.js}  # mapa do CA (Google Maps), servido pela API em /
+tests/{test_itbi_sp.py, test_lotes.py, test_zoneamento.py, test_walkability.py, test_api.py}
 notebooks/poc_validation.ipynb
 
 ```
@@ -65,6 +66,25 @@ Leitura direta (`pymongo`, só leitura) do database `zoning` publicado pelo `poc
 - CA: `pu_zones` (`code` = sigla), `ca_basico` e `ca_maximo`; ZEIS condicionais pela área do terreno,
   ZEP/ZOE sem número → nulo;
 - incidências: camadas `macroareas` e `subsetores` (operação urbana) no mesmo ponto.
+
+## Mapa do CA (`front/` + `api/main.py`)
+
+`make api` e abrir `http://127.0.0.1:8000`. A página carrega a chave do Google por `GET /api/v1/config` e,
+a cada clique, chama `POST /api/v1/consulta` `{lat, lon}`:
+
+1. `lotes.lote_no_ponto`: lote fiscal que contém o clique (WFS `lote_cidadao`, filtro `INTERSECTS`);
+2. com lote, `zoneamento.consultar` no ponto interno do lote e com a área dele; sem lote, no clique e sem área;
+3. resposta `{coordenadas, lote, zoneamento, avisos}`; o preço entra depois como mais um bloco.
+
+`GOOGLE_MAPS_API_KEY` vai para o navegador: restringir a chave por referrer no Google Cloud.
+
+## Análise do terreno (`prototipo/` + `POST /api/v1/analise`)
+
+`make itbi` gera `data/processed/itbi_terrenos.parquet` (`collectors/itbi_sp.py`: linhas de terreno do ITBI
+2023–2026, SQL normalizado, ponto interno do lote de `lotes.parquet`). `make api` e abrir
+`http://127.0.0.1:8000/prototipo/`. A análise junta lote e zona (mesma lógica do mapa do CA), comparáveis do
+ITBI (`ml/comparaveis.py`) e entorno do Google Places (`scoring/gmaps_client.py`). Regras no
+[PRD, seção 4.2](../PRD.md#42-protótipo-da-plataforma-de-avaliação-dados-reais).
 
 ## Índice de Cidade em 15 Minutos ($S_{15}$)
 

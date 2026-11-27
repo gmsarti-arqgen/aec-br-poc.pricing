@@ -103,6 +103,53 @@ reimplementa zoneamento**: lê esse banco direto (`pymongo`, só leitura), sem s
 simples, 5 condicionais (ZEIS) e 2 sem número (ZEP, ZOE). Nos 10 pontos de validação do zoneamento, a regra da
 zona acerta 8 (os 2 erros são pontos geocodificados na rua/divisa, caso que o ponto do lote reduz).
 
+### 4.1 Mapa interativo do CA
+
+Primeira tela: o usuário clica no mapa e vê o CA do ponto. Base para depois mostrar o preço no mesmo clique.
+
+- **Front:** `front/` (`index.html`, `styles.css`, `app.js`), página única com **Google Maps** (Maps JavaScript API, chave
+  `GOOGLE_MAPS_API_KEY`, restrita por referrer), servida pela própria API em `/`. Sem build.
+- **Clique → lote:** o ponto clicado busca o lote fiscal no WFS do GeoSampa (`lote_cidadao`); o mapa desenha
+  o contorno e mostra SQL e área. Só lotes FISCAIS (os MUNICIPAIS são canteiros e praças). Clique fora de lote
+  usa o lote fiscal mais próximo a até 30 m, com aviso; sem lote no raio, usa o próprio clique e avisa. O CA
+  usa um ponto interno do lote e a área real (ZEIS).
+- **Visões:** mapa, satélite e Street View; no Street View, cada posição na rua consulta o lote mais próximo.
+- **Interação:** busca com debounce (350 ms, mínimo de 3 letras), token de sessão do Places e descarte de
+  respostas antigas; consulta do CA cancela a anterior (`AbortController`), usa cache por ponto e não refaz a
+  consulta em clique dentro do lote já exibido; estados de vazio, carregando (skeleton) e erro com nova tentativa;
+  painel lateral no desktop e folha inferior no celular.
+- **API:** `POST /api/v1/consulta` `{lat, lon}` → `{coordenadas, lote, zoneamento, avisos}`. O preço entra
+  depois como mais um bloco da mesma resposta (`/api/v1/valuate` reaproveita a consulta).
+- **Busca por endereço:** autocomplete do Google (Places API New), restrito ao município; leva o mapa ao
+  endereço e já consulta o lote do ponto (contorno + CA); o clique continua valendo para trocar de lote.
+- **Fora desta etapa:** preço, deploy.
+
+### 4.2 Protótipo da plataforma de avaliação (dados reais)
+
+Protótipo navegável em `prototipo/`, servido pela API em `/prototipo/` (sem build). Usa os dados reais do
+projeto; a estimativa é indicativa (comparáveis, sem modelo).
+
+- **Tela única:** busca no cabeçalho (autocomplete do Google com debounce, ou endereços de demonstração no
+  estado inicial); carregamento, erro e resultado no próprio painel, sem landing page. Mapa e painel lado a
+  lado com divisor arrastável (largura salva); seções do painel: valor → transações (tabela) → zoneamento →
+  infraestrutura (todas as categorias visíveis juntas). Temas claro e escuro (paleta grafite + azul escuro),
+  alternados no cabeçalho e salvos no navegador.
+- **API:** `POST /api/v1/analise` `{endereco?, coordenadas?}`. Com coordenadas, o endereço é só rótulo; só com
+  texto, geocodifica pelo Google e recusa resultado sem número (cidade/bairro).
+- **Fontes:** lote do GeoSampa (SQL, área, contorno); zoneamento do MongoDB (zona, CA, TO = teto da fórmula,
+  gabarito; usos não estruturados na base); ITBI 2023–2026 em `data/processed/itbi_terrenos.parquet`
+  (`make itbi`, fora do git), posicionado pelo `lotes.parquet`; entorno pelo Google Places (raio de 1 km,
+  6 pilares de `scoring/walkability.py`, até 20 por pilar, com cache). No mapa, os dois raios aparecem:
+  o das transações (variável) e o da infraestrutura (1 km fixo, entorno imediato).
+- **Comparáveis (`src/ml/comparaveis.py`):** terreno no IPTU, venda do terreno inteiro (100% transmitido;
+  frações de loteamento só contadas), últimos 12 meses a partir da venda mais recente; descarta não compra e
+  venda, lote não ativo, SQL com mais de 3 vendas (loteamento) e valor atípico (IQR do log R$/m²). Raio de
+  1 km, ampliado para 2 e 3 km até ter 10 comparáveis.
+- **Estimativa:** mediana do R$/m²; faixa P25–P75; total = R$/m² × área do lote; confiança pela quantidade e
+  pela dispersão. CA e entorno só contextualizam.
+- **Limitações:** valor declarado no ITBI; uso do IPTU pode estar desatualizado; ~40% das vendas de terreno
+  casam com um lote do GeoSampa; sem filtro de área (poucos comparáveis); dispersão alta em bairros centrais.
+
 ## 5. Regras de dados (resumo)
 
 
@@ -135,7 +182,7 @@ zona acerta 8 (os 2 erros são pontos geocodificados na rua/divisa, caso que o p
 
 ## 6. Fora de escopo
 
-- Frontend, autenticação, billing, multi-tenancy.
+- Frontend além do mapa do CA (4.1) e do protótipo de avaliação (4.2); autenticação, billing, multi-tenancy.
 - Imóveis construídos (só terrenos).
 - Routes API / tempo de caminhada por rede: distância em linha reta × fator de desvio.
 - Equipamentos do GeoSampa e GTFS da SPTrans (OSM cobre os pilares hoje).
@@ -162,6 +209,7 @@ zona acerta 8 (os 2 erros são pontos geocodificados na rua/divisa, caso que o p
 | 15 | Premissas | CUB-SP (Sinduscon) por tier + valores padrão editáveis de eficiência, indiretos, despesas e margem |
 | 16 | Área vendável | terreno × CA máximo × fator de eficiência |
 | 17 | Valores padrão das premissas e do N1 | eficiência 0,85; área total/computável 1,70; indiretos 15% da obra; comercialização 6%, impostos 4% e margem 15% do VGV; `FATOR_PRIVATIVA` 1,00 até calibrar. N1: raio 1,5 km, 24 meses, mínimo de 10 vendas |
+| 18 | Mapa do CA | página única em `front/` com Google Maps, servida pela FastAPI; clique encaixado no lote do GeoSampa; busca por endereço com autocomplete do Google (seção 4.1) |
 
 ## 8. Riscos
 
