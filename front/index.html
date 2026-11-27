@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>CA por ponto · SP</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="mapa" aria-label="Mapa de São Paulo"></div>
+
+  <aside class="painel" aria-label="Consulta de coeficiente de aproveitamento">
+    <header class="painel__topo">
+      <h1 class="titulo">Coeficiente de aproveitamento</h1>
+      <p class="subtitulo">São Paulo · Lei 18.081/2024</p>
+    </header>
+
+    <div class="busca">
+      <svg class="busca__icone" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>
+      </svg>
+      <input id="busca-input" class="campo" type="text" placeholder="Buscar endereço em São Paulo"
+             autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list"
+             aria-controls="busca-lista" aria-expanded="false" disabled>
+      <span id="busca-spinner" class="spinner" hidden></span>
+      <button id="busca-limpar" class="botao-icone" type="button" aria-label="Limpar busca" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+      </button>
+      <ul id="busca-lista" class="busca__lista" role="listbox" hidden></ul>
+    </div>
+
+    <section class="conteudo" aria-live="polite">
+      <div id="view-vazio" class="estado">
+        <p class="estado__titulo">Selecione um terreno</p>
+        <ul class="dicas">
+          <li>Busque um endereço acima;</li>
+          <li>ou clique em qualquer ponto do mapa;</li>
+          <li>ou arraste o boneco para ver a rua no Street View.</li>
+        </ul>
+      </div>
+
+      <div id="view-carregando" hidden aria-label="Consultando">
+        <div class="esqueleto esqueleto--linha"></div>
+        <div class="metricas">
+          <div class="esqueleto esqueleto--bloco"></div>
+          <div class="esqueleto esqueleto--bloco"></div>
+        </div>
+        <div class="esqueleto esqueleto--linha"></div>
+        <div class="esqueleto esqueleto--linha esqueleto--curta"></div>
+      </div>
+
+      <div id="view-erro" class="estado estado--erro" hidden>
+        <p id="erro-msg" class="estado__titulo"></p>
+        <button id="erro-tentar" class="botao" type="button">Tentar novamente</button>
+      </div>
+
+      <div id="view-resultado" hidden>
+        <p id="r-endereco" class="endereco"></p>
+        <div class="zona">
+          <span class="rotulo">Zona</span>
+          <span id="r-zona" class="badge"></span>
+          <span id="r-ambigua" class="chip chip--aviso" hidden>perto da divisa</span>
+        </div>
+        <div class="metricas">
+          <div class="metrica">
+            <span class="rotulo">CA básico</span>
+            <span id="r-ca-basico" class="metrica__valor"></span>
+          </div>
+          <div class="metrica metrica--destaque">
+            <span class="rotulo">CA máximo</span>
+            <span id="r-ca-maximo" class="metrica__valor"></span>
+          </div>
+        </div>
+        <dl class="detalhes">
+          <dt>Lote (SQL)</dt><dd id="r-sql"></dd>
+          <dt>Área do lote</dt><dd id="r-area"></dd>
+          <dt>Macroárea</dt><dd id="r-macroarea"></dd>
+          <dt>Operação urbana</dt><dd id="r-ouc"></dd>
+          <dt>Lat, lon</dt>
+          <dd class="detalhes__coord">
+            <span id="r-coord"></span>
+            <button id="r-copiar" class="botao-icone botao-icone--pequeno" type="button" aria-label="Copiar coordenadas">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h8"></path></svg>
+            </button>
+          </dd>
+        </dl>
+        <ul id="r-avisos" class="avisos"></ul>
+      </div>
+    </section>
+  </aside>
+
+  <script src="app.js"></script>
+</body>
+</html>
