@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 from src.schemas import Coordinates, Poi
@@ -22,7 +23,7 @@ def _poi(place_id: str, drive_s: int = 240) -> Poi:
 
 
 def _count(db: Path, table: str) -> int:
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn:
         (total,) = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()
     return int(total)
 
@@ -66,7 +67,7 @@ def test_same_coordinates_and_diameter_upsert_without_duplicates(tmp_path: Path)
 
     assert _count(db, "locations") == 1
     assert _count(db, "location_pois") == 1
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn:
         (query, drive_s) = conn.execute(
             "SELECT l.query, p.drive_s FROM locations l "
             "JOIN location_pois p ON p.location_id = l.id"

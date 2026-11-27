@@ -1,5 +1,6 @@
 import sqlite3
 from collections.abc import Iterator
+from contextlib import closing
 from pathlib import Path
 
 import httpx
@@ -54,7 +55,7 @@ def test_address_flow_saves_location_and_pois(
     assert "[mobilidade] Lugar A" in out
     assert "POIs gravados: 2" in out
     assert "Sem POI dentro do tempo máximo: abastecimento" in out
-    with sqlite3.connect(env / "locations.db") as conn:
+    with closing(sqlite3.connect(env / "locations.db")) as conn:
         (total,) = conn.execute("SELECT COUNT(*) FROM location_pois").fetchone()
     assert total == 2
 
