@@ -75,6 +75,9 @@ def collect_pois(
                 straight_m=straight,
                 drive_m=route.distance_meters,
                 drive_s=route.duration_s,
+                rating=place.rating,
+                user_rating_count=place.user_rating_count,
+                price_level=place.price_level,
             )
         )
     return pois

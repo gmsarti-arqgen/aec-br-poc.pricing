@@ -54,7 +54,7 @@ Pydantic v2; todos os módulos respeitam estes modelos.
 | Lazer | `park`, `gym`, `cultural_center` | 0.15 |
 | Serviços | `restaurant`, `bank`, `post_office` | 0.10 |
 
-Por pilar: até **k=3** POIs mais próximos em linha reta num círculo de diâmetro configurável (Nearby Search; padrão 10000 m, raio = diâmetro / 2); tempo $t$ (min) **de carro** via Routes API `computeRouteMatrix` (`DRIVE`, `TRAFFIC_UNAWARE`). Ver [ADR 001](adr/001-deslocamento-de-carro.md): a pontuação abaixo ainda está escrita para a pé e está pendente de revisão.
+Por pilar: até **k=6** POIs mais próximos em linha reta num círculo de diâmetro configurável (Nearby Search; padrão 10000 m, raio = diâmetro / 2); tempo $t$ (min) **de carro** via Routes API `computeRouteMatrix` (`DRIVE`, `TRAFFIC_UNAWARE`). Ver [ADR 001](adr/001-deslocamento-de-carro.md): a pontuação abaixo ainda está escrita para a pé e está pendente de revisão.
 
 Pontuação do POI $P(t)$:
 

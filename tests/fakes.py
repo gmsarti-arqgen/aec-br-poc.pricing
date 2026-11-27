@@ -6,7 +6,7 @@ import httpx
 
 SP_LAT = -23.5613
 SP_LON = -46.6559
-ROUTE_DURATIONS_S = [240, 600, 1200]
+ROUTE_DURATIONS_S = [240, 600, 1200, 1800, 2100, 2400, 2700, 3000]
 
 GEOCODE_OK: dict[str, Any] = {
     "status": "OK",
@@ -23,18 +23,21 @@ GEOCODE_OK: dict[str, Any] = {
 def _place(place_id: str, lon_offset: float, types: list[str]) -> dict[str, Any]:
     return {
         "id": place_id,
+        "rating": 4.5,
+        "userRatingCount": 120,
+        "priceLevel": "PRICE_LEVEL_MODERATE",
         "displayName": {"text": f"Lugar {place_id}"},
         "location": {"latitude": SP_LAT, "longitude": SP_LON + lon_offset},
         "types": types,
     }
 
 
-# Distâncias em linha reta aproximadas: 100 m, 500 m, 900 m e 2 km.
+# Distâncias em linha reta crescentes, de ~100 m a ~5 km.
 SUBWAY_PLACES = [
-    _place("A", 0.001, ["subway_station"]),
-    _place("B", 0.005, ["subway_station"]),
-    _place("C", 0.009, ["subway_station"]),
-    _place("D", 0.02, ["subway_station"]),
+    _place(name, offset, ["subway_station"])
+    for name, offset in zip(
+        "ABCDEFGH", [0.001, 0.005, 0.009, 0.02, 0.03, 0.04, 0.05, 0.06], strict=True
+    )
 ]
 
 Handler = Callable[[httpx.Request], httpx.Response]

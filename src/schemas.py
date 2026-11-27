@@ -22,3 +22,6 @@ class Poi(BaseModel):
     straight_m: float
     drive_m: int
     drive_s: int
+    rating: float | None = None
+    user_rating_count: int | None = None
+    price_level: str | None = None

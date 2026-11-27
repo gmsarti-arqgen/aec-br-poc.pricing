@@ -60,7 +60,7 @@ Detalhes técnicos em [docs/arquitetura.md](docs/arquitetura.md); ordem de execu
 
 - Todo deslocamento é **de carro** (`DRIVE`, `TRAFFIC_UNAWARE`). A base guarda `drive_m` e `drive_s`. Isso contradiz a arquitetura atual (a pé): o Score 15-Min precisa ser revisado depois.
 - Busca: círculo com `--diametro` (padrão 10000 m); depois da rota, descarta POIs com tempo acima de `--tempo-max` (padrão 15 min).
-- Rota só para os k=3 POIs mais próximos em linha reta, por pilar.
+- Rota só para os k=6 POIs mais próximos em linha reta, por pilar.
 - Reconsulta da mesma coordenada e diâmetro faz upsert (sem duplicar).
 - Geocoding: primeiro resultado; sem resultado ou fora de SP, erro explícito.
 - Pilar sem POI no raio: sem linha na base; a CLI informa.

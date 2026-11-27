@@ -28,6 +28,9 @@ CREATE TABLE IF NOT EXISTS location_pois (
     straight_m REAL NOT NULL,
     drive_m INTEGER NOT NULL,
     drive_s INTEGER NOT NULL,
+    rating REAL,
+    user_rating_count INTEGER,
+    price_level TEXT,
     UNIQUE (location_id, place_id)
 );
 """
@@ -75,8 +78,8 @@ def save_location(
             """
             INSERT INTO location_pois (
                 location_id, pillar, place_id, name, type,
-                poi_lat, poi_lon, straight_m, drive_m, drive_s
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                poi_lat, poi_lon, straight_m, drive_m, drive_s, rating, user_rating_count, price_level
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             [
                 (
@@ -90,6 +93,9 @@ def save_location(
                     poi.straight_m,
                     poi.drive_m,
                     poi.drive_s,
+                    poi.rating,
+                    poi.user_rating_count,
+                    poi.price_level,
                 )
                 for poi in pois
             ],

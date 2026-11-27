@@ -33,12 +33,15 @@ def test_keeps_only_pois_within_max_drive_time(tmp_path: Path) -> None:
     assert pois[0].drive_m == 1000
     assert pois[0].pillar == "mobilidade"
     assert pois[0].type == "subway_station"
+    assert pois[0].rating == 4.5
+    assert pois[0].user_rating_count == 120
+    assert pois[0].price_level == "PRICE_LEVEL_MODERATE"
 
 
-def test_routes_only_the_three_nearest_per_pillar(tmp_path: Path) -> None:
+def test_routes_only_the_six_nearest_per_pillar(tmp_path: Path) -> None:
     pois = collect_pois(_client(tmp_path), ORIGIN, 10_000, max_minutes=60)
 
-    assert [p.name for p in pois] == ["Lugar A", "Lugar B", "Lugar C"]
+    assert [p.name for p in pois] == [f"Lugar {c}" for c in "ABCDEF"]
 
 
 def test_same_place_in_two_pillars_is_counted_once(tmp_path: Path) -> None:

@@ -14,7 +14,10 @@ from src.schemas import Coordinates, GeocodeResult
 GEOCODE_URL = "https://maps.googleapis.com/maps/api/geocode/json"
 NEARBY_URL = "https://places.googleapis.com/v1/places:searchNearby"
 ROUTE_MATRIX_URL = "https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix"
-NEARBY_FIELD_MASK = "places.id,places.displayName,places.location,places.types"
+NEARBY_FIELD_MASK = (
+    "places.id,places.displayName,places.location,places.types,places.rating,"
+    "places.userRatingCount,places.priceLevel"
+)
 ROUTE_FIELD_MASK = "originIndex,destinationIndex,distanceMeters,duration,condition"
 NEARBY_MAX_RESULTS = 20
 TIMEOUT_S = 30.0
@@ -58,6 +61,9 @@ class NearbyPlace(BaseModel):
     display_name: _DisplayName = Field(alias="displayName")
     location: _LatLng
     types: list[str] = Field(default_factory=list)
+    rating: float | None = None
+    user_rating_count: int | None = Field(default=None, alias="userRatingCount")
+    price_level: str | None = Field(default=None, alias="priceLevel")
 
 
 class _NearbyResponse(BaseModel):
