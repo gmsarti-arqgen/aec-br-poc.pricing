@@ -30,11 +30,13 @@ ITBI SP (.xlsx) ─▶ itbi_sp.py ─▶ itbi_clean.parquet
 src/
 ├── config.py  schemas.py
 ├── collectors/{itbi_sp.py, lotes.py, zoneamento.py}
-├── scoring/{pois.py, walkability.py}
+├── scoring/{gmaps_client.py, walkability.py, store.py}
+├── cli.py
 ├── ml/{dataset_builder.py, train.py, predict.py}
 └── api/main.py
 tests/{test_itbi_sp.py, test_lotes.py, test_walkability.py, test_api.py}
 notebooks/poc_validation.ipynb
+
 ```
 
 ## Contratos (`src/schemas.py`)
@@ -69,12 +71,13 @@ Leitura direta (`pymongo`, só leitura) do database `zoning` publicado pelo `poc
 | Pilar | OSM (tags) | Google Places New (a validar na doc) | Peso |
 | :--- | :--- | :--- | :---: |
 | Mobilidade | `railway=station`, `station=subway`, `highway=bus_stop` | `subway_station`, `train_station`, `bus_stop` | 0.25 |
-| Abastecimento | `shop=supermarket`, `shop=bakery` | `supermarket`, `grocery_store`, `bakery` | 0.20 |
+| Abastecimento | `supermarket`, `grocery_store`, `bakery` | 0.20 |
 | Saúde | `amenity=hospital`, `amenity=pharmacy`, `amenity=clinic` | `hospital`, `pharmacy`, `doctor` | 0.15 |
 | Educação | `amenity=school`, `amenity=university` | `school`, `primary_school`, `university` | 0.15 |
 | Lazer | `leisure=park`, `leisure=fitness_centre` | `park`, `gym` | 0.15 |
 | Serviços | `amenity=restaurant`, `amenity=bank`, `amenity=post_office` | `restaurant`, `bank`, `post_office` | 0.10 |
 
+Por pilar: até **k=6** POIs mais próximos em linha reta num círculo de diâmetro configurável (Nearby Search; padrão 10000 m, raio = diâmetro / 2); tempo $t$ (min) **de carro** via Routes API `computeRouteMatrix` (`DRIVE`, `TRAFFIC_UNAWARE`). Ver [ADR 001](adr/001-deslocamento-de-carro.md): a pontuação abaixo ainda está escrita para a pé e está pendente de revisão.
 - **OSM:** uma consulta Overpass pelo bounding box dos terrenos, salva em `data/raw/`; vizinhos por
   `scipy`/`sklearn` `BallTree` (haversine), sem chamada por terreno.
 - **Google:** Nearby Search (New) por pilar e terreno, `rankPreference=DISTANCE`, raio 1500 m, cache SQLite.
@@ -108,6 +111,9 @@ Os pesos servem só ao score exibido; o modelo recebe os sub-scores.
   4. SQL como inteiro de 11 dígitos (vem como float no xlsx).
   5. Outliers: IQR sobre `log(valor_m2)`, global.
   6. Mesmo SQL repetido fica no mesmo grupo da CV.
+`GmapsClient` expõe `geocode`, `nearby_search` e `drive_matrix`. Cache SQLite em `data/cache/gmaps_cache.db`, chave = SHA-256 do endpoint e do corpo da requisição (sem a chave da API), sem expiração; respostas com erro não são gravadas. `timeout=30.0`, `PRAGMA journal_mode=WAL;`.
+
+A base de localizações (`data/processed/locations.db`, módulo `scoring/store.py`) tem `locations` (uma linha por coordenada e diâmetro) e `location_pois` (POIs com distância reta e de carro, filha de `locations`).
 
 ## Modelo
 

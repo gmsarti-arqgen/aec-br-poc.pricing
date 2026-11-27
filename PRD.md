@@ -62,6 +62,25 @@ zona acerta 8 (os 2 erros são pontos geocodificados na rua/divisa, caso que o p
 
 ## 5. Regras de dados (resumo)
 
+
+## 8. Demanda: POIs próximos por endereço ou (lat, lon) (rascunho)
+
+**Escopo:** a partir de endereço (Geocoding) ou coordenada, buscar POIs por pilar num círculo (Places API New, Nearby Search), calcular distância reta e de carro (Routes API) e gravar numa base SQLite (localização + POIs). Acesso por CLI. Não inclui o Score 15-Min.
+
+**Decisões tomadas:**
+
+- Todo deslocamento é **de carro** (`DRIVE`, `TRAFFIC_UNAWARE`). A base guarda `drive_m` e `drive_s`. Isso contradiz a arquitetura atual (a pé): o Score 15-Min precisa ser revisado depois.
+- Busca: círculo com `--diametro` (padrão 10000 m); depois da rota, descarta POIs com tempo acima de `--tempo-max` (padrão 15 min).
+- Rota só para os k=6 POIs mais próximos em linha reta, por pilar.
+- Reconsulta da mesma coordenada e diâmetro faz upsert (sem duplicar).
+- Geocoding: primeiro resultado; sem resultado ou fora de SP, erro explícito.
+- Pilar sem POI no raio: sem linha na base; a CLI informa.
+- Base separada do cache: `data/processed/locations.db`. Cache sem expiração, com ressalva dos termos da Google registrada em `docs/decisoes.md`.
+
+**Critérios de aceite:** `make check` verde; a CLI grava a localização e os POIs; rodar duas vezes a mesma busca não faz nova chamada à API nem duplica linhas.
+
+**A validar com o desenvolvedor:** (a) confirmar o modo de carro e o padrão de 15 min; (b) confirmar que o Score 15-Min a pé fica pendente de revisão.
+
 - Janela: todos os anos do ITBI aberto (desde 2019). Fontes e armadilhas em [docs/fontes.md](docs/fontes.md).
 - Filtros: compra e venda; transmissão de 100%; sem fração ideal de condomínio; terra nua: `Descrição do uso (IPTU) = "TERRENO"` e
   `Situação do SQL = "Ativo Territorial"` (regra em [arquitetura](docs/arquitetura.md#regras-de-limpeza-itbi)).
@@ -94,6 +113,7 @@ zona acerta 8 (os 2 erros são pontos geocodificados na rua/divisa, caso que o p
 | 9 | Python 3.13 / `src.*` sem pacote | fechada (já no `pyproject.toml`) |
 | 10 | Baseline pelo valor venal | `Valor Venal de Referência` / área do terreno, além da mediana por setor; também feature candidata do modelo |
 | 11 | Organização dos dados | `data/raw|processed|cache`, download nos coletores via `make data`, catálogo em [docs/fontes.md](docs/fontes.md) |
+| 12 | ~~**Place types**~~ **Fechada (27/11/2026):** `grocery_or_supermarket` não existe na Table A → `grocery_store`; `cultural_center` e `transit_station` são válidos. Ver seção 8 | — | — |
 
 ## 8. Riscos
 
