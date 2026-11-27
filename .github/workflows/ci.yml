@@ -1,0 +1,21 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Python vem do .python-version
+      # Desde a v8 o setup-uv só publica a tag da versão completa (releases imutáveis)
+      - uses: astral-sh/setup-uv@v10.3.2
+      # Falha se o uv.lock estiver desatualizado em relação ao pyproject.toml
+      - run: uv sync --locked
+      - run: make check

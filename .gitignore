@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Projeto
+.claude/worktrees/
+data/raw/*
+data/processed/*
+data/cache/*
+models/*.joblib
+!**/.gitkeep
