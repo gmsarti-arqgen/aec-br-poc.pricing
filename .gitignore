@@ -224,7 +224,6 @@ __marimo__/
 
 # Projeto
 .claude/worktrees/
-data/raw/*
 data/processed/*
 data/cache/*
 models/*.joblib

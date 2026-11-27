@@ -90,4 +90,4 @@ data/processed/       itbi_clean.parquet, training_dataset.parquet
 data/cache/           gmaps_cache.db
 ```
 
-O download é reprodutível, feito dentro dos coletores e disparado por `make data`. Nada disso vai ao git.
+O download é reprodutível, feito dentro dos coletores e disparado por `make data`. `data/raw` é versionado; `data/processed` e `data/cache` ficam fora do git.

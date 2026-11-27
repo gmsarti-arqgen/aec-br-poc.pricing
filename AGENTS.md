@@ -90,4 +90,4 @@ Sempre via `uv run` ou `Makefile` (nunca `python`/`pytest`/`pip` globais):
 - Não use `# noqa`/`# type: ignore` sem código exato e motivo curto
 - Não use argumentos padrão mutáveis
 - Não use `assert` em `src/` para regra de negócio — levante exceção explícita
-- Não commite dados brutos, `.env` nem `models/*.joblib`
+- Não commite `.env` nem `models/*.joblib`; `data/raw` é versionado, `data/processed` e `data/cache` não
